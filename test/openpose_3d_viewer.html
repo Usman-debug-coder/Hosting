@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D OpenPose Viewer</title>
+
+    <style>
+        body {
+            margin: 0;
+            background: #111;
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* MAIN LAYOUT */
+        #app {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            gap: 40px;
+        }
+
+        /* AVATAR WINDOW */
+        #viewer-frame {
+            width: 500px;
+            height: 600px;
+            background: #000;
+            border-radius: 24px;
+            overflow: hidden;
+            border: 2px solid #333;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, .8), 0 0 20px rgba(0, 210, 255, .1);
+        }
+
+        #container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* CONTROLLER PANEL */
+        #ui-layer {
+            background: rgba(0, 0, 0, .85);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            width: 260px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 1.2rem;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: .9rem;
+        }
+
+        button {
+            background: #3a7bd5;
+            border: none;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #00d2ff;
+        }
+
+        button:disabled {
+            background: #444;
+        }
+
+        #scrubber-container {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type=range] {
+            flex: 1;
+            accent-color: #00d2ff;
+        }
+
+        .stats {
+            margin-top: 10px;
+            font-size: .8rem;
+            color: #666;
+            font-family: monospace;
+        }
+    </style>
+
+    <!-- THREEJS IMPORT -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+{
+"imports":{
+"three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+"three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}
+}
+</script>
+</head>
+
+<body>
+
+    <div id="app">
+
+        <div id="viewer-frame">
+            <div id="container"></div>
+        </div>
+
+        <div id="ui-layer">
+
+            <h1>3D OpenPose Skeleton</h1>
+
+            <div class="control-group">
+                <label>Real-Time Sequence</label>
+                <div style="display:flex;gap:5px;margin-bottom:5px;">
+                    <button id="start-session-btn" style="flex:1; background:#00d2ff; color:#000;">Start
+                        Session</button>
+                    <button id="stop-session-btn" style="flex:1;" disabled>Stop Session</button>
+                </div>
+                <div style="display:flex;gap:5px;">
+                    <input type="text" id="search-input" placeholder="Type words here..."
+                        style="flex:1; padding: 5px; border-radius:4px; border:1px solid #444; background:#222; color:#fff;"
+                        disabled>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Playback</label>
+
+                <div style="display:flex;gap:5px;">
+                    <button id="play-btn" disabled>Play</button>
+                    <button id="pause-btn" disabled style="display:none;">Pause</button>
+                    <button id="stop-btn" disabled>Reset</button>
+                </div>
+
+                <div id="scrubber-container">
+                    <span id="frame-display">0</span>
+                    <input type="range" id="scrubber" min="0" value="0" disabled>
+                    <span id="total-frames">0</span>
+                </div>
+
+            </div>
+
+            <div class="control-group">
+                <label>Current:
+                    <span id="current-file" style="color:#00d2ff;font-weight:bold;">None</span>
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label>Speed:
+                    <span id="speed-val">0.7x</span>
+                </label>
+
+                <input type="range" id="speed-slider" min="0.1" max="2.0" step="0.1" value="1.0">
+            </div>
+
+            <div class="stats" id="status">
+                Waiting for data...
+            </div>
+
+        </div>
+
+    </div>
+
+    <script type="module">
+
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        class OpenPose3DViewer {
+
+            constructor() {
+
+                this.animationData = null;
+                this.currentFrame = 0;
+                this.state = 'idle';
+                this.lastTime = 0;
+                this.speed = 0.7;
+
+                this.initScene();
+                this.setupControls();
+
+                // Initialize empty animation playback queue (holds animation JSON objects)
+                this.sequenceQueue = [];
+
+                // Serial fetch queue - words are fetched ONE AT A TIME to preserve order
+                this.wordFetchQueue = [];
+                this.isFetching = false;
+
+                // Persistence for hands
+                this.lastHandData = { left: null, right: null };
+
+            }
+
+            // Enqueue a word for serial fetching (preserves typed order)
+            enqueueFetchWord(word) {
+                if (!word.trim()) return;
+                this.wordFetchQueue.push(word);
+                if (!this.isFetching) {
+                    this.drainFetchQueue();
+                }
+            }
+
+            // Drains the serial fetch queue one word at a time
+            async drainFetchQueue() {
+                this.isFetching = true;
+                while (this.wordFetchQueue.length > 0) {
+                    const word = this.wordFetchQueue.shift();
+                    await this.fetchBackendWord(word);
+                }
+                this.isFetching = false;
+            }
+
+            async fetchBackendWord(word) {
+                // NOTE: This is called serially via drainFetchQueue to preserve word order
+                document.getElementById('status').textContent = `Fetching '${word}'...`;
+
+                try {
+                    const response = await fetch('http://localhost:5000/api/sequence', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ words: word })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.sequence && data.sequence.length > 0) {
+                        // Push in order (guaranteed because fetches are serial)
+                        this.sequenceQueue.push(data.sequence[0]);
+                        document.getElementById('status').textContent = `Added '${word}' to queue (${this.sequenceQueue.length} in queue)`;
+
+                        // If idle, start playing immediately
+                        if (this.state === 'idle') {
+                            this.playNextInQueue();
+                        }
+                    } else {
+                        document.getElementById('status').textContent = `Word '${word}' not found.`;
+                    }
+
+                } catch (error) {
+                    console.error('API Error:', error);
+                    document.getElementById('status').textContent = 'Failed to connect to backend.';
+                }
+            }
+
+            playNextInQueue() {
+                if (!this.sequenceQueue || this.sequenceQueue.length === 0) {
+                    this.state = 'idle';
+                    this.animationData = null;
+                    const playBtn = document.getElementById('play-btn');
+                    const pauseBtn = document.getElementById('pause-btn');
+                    if (playBtn) playBtn.disabled = true;
+                    if (pauseBtn) pauseBtn.disabled = true;
+                    return;
+                }
+
+                // Shift the very first item off the queue
+                this.animationData = this.sequenceQueue.shift();
+                this.currentFrame = 0;
+
+                // Start playing
+                this.state = 'playing';
+                const playBtn = document.getElementById('play-btn');
+                const pauseBtn = document.getElementById('pause-btn');
+                const stopBtn = document.getElementById('stop-btn');
+
+                if (playBtn) { playBtn.style.display = 'none'; playBtn.disabled = false; }
+                if (pauseBtn) { pauseBtn.style.display = 'inline-block'; pauseBtn.disabled = false; }
+                if (stopBtn) stopBtn.disabled = false;
+
+                document.getElementById('status').textContent = `Playing word... (${this.sequenceQueue.length} items left automatically)`;
+            }
+
+            initScene() {
+
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x111111);
+
+                const grid = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+                this.scene.add(grid);
+
+                const container = document.getElementById('container');
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(container.clientWidth, container.clientHeight);
+                container.appendChild(this.renderer.domElement);
+
+                this.camera = new THREE.PerspectiveCamera(
+                    50,
+                    container.clientWidth / container.clientHeight,
+                    0.01,
+                    100
+                );
+
+                this.camera.position.set(-0.3, 1.2, 3.6);
+
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.target.set(-0.3, 1.2, 0);
+                this.controls.update();
+
+                this.composer = new EffectComposer(this.renderer);
+                this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+                this.bloom = new UnrealBloomPass(
+                    new THREE.Vector2(container.clientWidth, container.clientHeight),
+                    1.5,
+                    0.4,
+                    0.85
+                );
+
+                this.composer.addPass(this.bloom);
+
+                window.addEventListener('resize', () => {
+
+                    this.camera.aspect = container.clientWidth / container.clientHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(container.clientWidth, container.clientHeight);
+                    this.composer.setSize(container.clientWidth, container.clientHeight);
+
+                });
+
+                const ambient = new THREE.AmbientLight(0xffffff, .4);
+                this.scene.add(ambient);
+
+                const light = new THREE.PointLight(0xffffff, 10);
+                light.position.set(5, 5, 5);
+                this.scene.add(light);
+
+                this.renderer.setAnimationLoop(t => this.animate(t));
+
+                this.handlers = {
+                    left: null,
+                    right: null,
+                    pose: null
+                };
+
+                // Initialize Geometry containers
+                this.createHandGeometry('left');
+                this.createHandGeometry('right');
+                this.createPoseGeometry();
+
+            }
+
+            createHandGeometry(side) {
+                const connections = [
+                    [0, 1, 'thumb'], [1, 2, 'thumb'], [2, 3, 'thumb'], [3, 4, 'thumb'],
+                    [0, 5, 'index'], [5, 6, 'index'], [6, 7, 'index'], [7, 8, 'index'],
+                    [0, 9, 'middle'], [9, 10, 'middle'], [10, 11, 'middle'], [11, 12, 'middle'],
+                    [0, 13, 'ring'], [13, 14, 'ring'], [14, 15, 'ring'], [15, 16, 'ring'],
+                    [0, 17, 'pinky'], [17, 18, 'pinky'], [18, 19, 'pinky'], [19, 20, 'pinky']
+                ];
+
+                const group = new THREE.Group();
+                const spheres = [];
+                const tubes = [];
+
+                const sphereGeo = new THREE.SphereGeometry(0.012, 16, 16);
+                const cylinderGeo = new THREE.CylinderGeometry(0.008, 0.008, 1, 8); // Thicker fingers
+
+                const greyColor = 0x888888;
+                for (let i = 0; i < 21; i++) {
+                    const material = new THREE.MeshStandardMaterial({
+                        color: greyColor,
+                        emissive: greyColor,
+                        emissiveIntensity: 0.2,
+                        metalness: 0.8,
+                        roughness: 0.2
+                    });
+                    const sphere = new THREE.Mesh(sphereGeo, material);
+                    group.add(sphere);
+                    spheres.push(sphere);
+                }
+
+                const handBlue = 0x4c44ab;
+                connections.forEach(pair => {
+                    const material = new THREE.MeshStandardMaterial({
+                        color: handBlue,
+                        emissive: handBlue,
+                        emissiveIntensity: 0.3,
+                        metalness: 0.8,
+                        roughness: 0.2
+                    });
+                    const tube = new THREE.Mesh(cylinderGeo, material);
+                    group.add(tube);
+                    tubes.push({ mesh: tube, p1: pair[0], p2: pair[1] });
+                });
+
+                group.visible = false;
+                this.scene.add(group);
+                this.handlers[side] = { group, spheres, tubes, connections };
+            }
+
+            createPoseGeometry() {
+                const connections = [
+                    ['left_shoulder', 'left_elbow', 'left_arm'],
+                    ['left_elbow', 'left_wrist', 'left_arm'],
+                    ['right_shoulder', 'right_elbow', 'right_arm'],
+                    ['right_elbow', 'right_wrist', 'right_arm'],
+                    ['left_shoulder', 'right_shoulder', 'body'],
+                    ['left_hip', 'right_hip', 'body'],
+                    ['left_shoulder', 'left_hip', 'body'],
+                    ['right_shoulder', 'right_hip', 'body'],
+                    ['left_hip', 'left_knee', 'body'],
+                    ['left_knee', 'left_ankle', 'body'],
+                    ['right_hip', 'right_knee', 'body'],
+                    ['right_knee', 'right_ankle', 'body'],
+                    ['mid_shoulder', 'mid_hip', 'body'],
+                    ['mid_shoulder', 'nose', 'face']
+                ];
+
+                const group = new THREE.Group();
+                const spheres = {};
+                const tubes = [];
+
+                const cylinderGeo = new THREE.CylinderGeometry(0.04, 0.04, 1, 8);
+                const spineGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 8);
+
+                const jointNames = [
+                    'left_shoulder', 'right_shoulder', 'left_elbow', 'right_elbow',
+                    'left_wrist', 'right_wrist', 'left_hip', 'right_hip',
+                    'left_knee', 'right_knee', 'left_ankle', 'right_ankle',
+                    'nose', 'head', 'mid_shoulder', 'mid_hip'
+                ];
+
+                const greyColor = 0x888888;
+                jointNames.forEach(name => {
+                    const isHead = name === 'head';
+                    const size = isHead ? 0.15 : 0.025;
+                    const sphereGeo = new THREE.SphereGeometry(size, 16, 16);
+                    const material = new THREE.MeshStandardMaterial({
+                        color: greyColor,
+                        emissive: greyColor,
+                        emissiveIntensity: 0.2,
+                        metalness: 0.8,
+                        roughness: 0.2
+                    });
+                    const sphere = new THREE.Mesh(sphereGeo, material);
+                    group.add(sphere);
+                    spheres[name] = sphere;
+                });
+
+                connections.forEach(pair => {
+                    const isSpine = pair[0] === 'mid_shoulder' && pair[1] === 'mid_hip';
+                    const material = new THREE.MeshStandardMaterial({
+                        color: greyColor,
+                        emissive: greyColor,
+                        emissiveIntensity: 0.4,
+                        metalness: 0.8,
+                        roughness: 0.2
+                    });
+                    const geo = isSpine ? spineGeo : cylinderGeo;
+                    const tube = new THREE.Mesh(geo, material);
+                    group.add(tube);
+                    tubes.push({ mesh: tube, p1: pair[0], p2: pair[1] });
+                });
+
+                this.scene.add(group);
+                this.handlers.pose = { group, spheres, tubes, connections };
+            }
+
+            setupControls() {
+
+                const play = document.getElementById('play-btn');
+                const pause = document.getElementById('pause-btn');
+                const stop = document.getElementById('stop-btn');
+                const speedSlider = document.getElementById('speed-slider');
+
+                const searchInput = document.getElementById('search-input');
+                const startSessionBtn = document.getElementById('start-session-btn');
+                const stopSessionBtn = document.getElementById('stop-session-btn');
+
+                let processedWordsCount = 0;
+
+                if (startSessionBtn && stopSessionBtn && searchInput) {
+                    startSessionBtn.onclick = () => {
+                        searchInput.disabled = false;
+                        startSessionBtn.disabled = true;
+                        stopSessionBtn.disabled = false;
+                        searchInput.value = '';
+                        searchInput.focus();
+                        processedWordsCount = 0;
+                        this.sequenceQueue = [];
+                        document.getElementById('status').textContent = 'Session started. Listening for live audio...';
+                        
+                        // Notify backend to start mic
+                        fetch('http://localhost:5000/api/start_mic', { method: 'POST' }).catch(console.error);
+                        
+                        // Connect to SSE stream
+                        if (this.eventSource) {
+                            this.eventSource.close();
+                        }
+                        this.eventSource = new EventSource('http://localhost:5000/api/stream_gloss');
+                        this.eventSource.onmessage = (event) => {
+                            const word = event.data;
+                            if (word) {
+                                searchInput.value += word + ' ';
+                                processedWordsCount++; // keep count in sync
+                                this.enqueueFetchWord(word);
+                            }
+                        };
+                        this.eventSource.onerror = (error) => {
+                            console.error('SSE Error:', error);
+                        };
+                    };
+
+                    stopSessionBtn.onclick = () => {
+                        searchInput.disabled = true;
+                        startSessionBtn.disabled = false;
+                        stopSessionBtn.disabled = true;
+                        document.getElementById('status').textContent = 'Processing recording...';
+                        
+                        // Notify backend to stop mic
+                        fetch('http://localhost:5000/api/stop_mic', { method: 'POST' }).catch(console.error);
+                        
+                        // We do NOT close the EventSource here anymore.
+                        // The record-then-process logic means the gloss words will 
+                        // stream in AFTER the mic is stopped. The EventSource 
+                        // stays active to receive them.
+                    };
+
+                    searchInput.addEventListener('input', () => {
+                        const text = searchInput.value;
+                        const parts = text.split(/\s+/);
+
+                        // Treat a word as 'complete' ONLY if there is a space after it 
+                        // (meaning we ignore the very last piece of text currently being typed)
+                        let completeWords = [];
+                        if (text.endsWith(' ')) {
+                            completeWords = parts.filter(w => w);
+                        } else {
+                            completeWords = parts.slice(0, Math.max(0, parts.length - 1)).filter(w => w);
+                        }
+
+                        if (completeWords.length > processedWordsCount) {
+                            const newWords = completeWords.slice(processedWordsCount);
+                            processedWordsCount = completeWords.length;
+
+                            for (let word of newWords) {
+                                // Use enqueueFetchWord (serial) to preserve typed word order
+                                this.enqueueFetchWord(word);
+                            }
+                        }
+                    });
+                }
+
+                play.onclick = () => {
+                    this.state = 'playing';
+                    play.style.display = 'none';
+                    pause.style.display = 'inline-block';
+                };
+
+                pause.onclick = () => {
+                    this.state = 'paused';
+                    play.style.display = 'inline-block';
+                    pause.style.display = 'none';
+                };
+
+                stop.onclick = () => {
+                    this.state = 'idle';
+                    this.currentFrame = 0;
+                };
+
+                speedSlider.oninput = e => {
+                    this.speed = parseFloat(e.target.value);
+                    document.getElementById('speed-val').textContent = this.speed + 'x';
+                };
+
+            }
+
+            async loadJSONFromURL(url) {
+
+                try {
+
+                    document.getElementById('status').textContent = 'Loading ' + url;
+
+                    const res = await fetch(url);
+                    this.animationData = await res.json();
+
+                    document.getElementById('status').textContent =
+                        'Loaded ' + this.animationData.frames.length + ' frames';
+
+                    return true;
+
+                } catch (e) {
+
+                    console.error(e);
+                    document.getElementById('status').textContent = 'Load failed';
+                    return false;
+
+                }
+
+            }
+
+            animate(t) {
+
+                if (this.state === 'playing' && this.animationData) {
+
+                    const interval = 1000 / (30 * this.speed);
+
+                    if (t - this.lastTime > interval) {
+                        this.currentFrame++;
+                        if (this.currentFrame >= this.animationData.frames.length) {
+                            this.currentFrame = 0;
+                            this.playNextInQueue();
+                            return;
+                        }
+                        this.lastTime = t;
+                    }
+                }
+
+                // Always update the model to ensure it doesn't vanish when idle or missing data
+                this.updateModel();
+
+                this.controls.update();
+                this.composer.render();
+
+            }
+
+            updateModel() {
+                if (!this.animationData) return;
+                const frame = this.animationData.frames[this.currentFrame];
+                if (!frame || !frame.keypoints) return;
+
+                const poseData = frame.keypoints.pose;
+
+                this.updateHand('left', frame.keypoints, poseData);
+                this.updateHand('right', frame.keypoints, poseData);
+                this.updatePose(poseData);
+            }
+
+            updateTube(mesh, p1, p2) {
+                const vec = new THREE.Vector3().subVectors(p2, p1);
+                const len = vec.length();
+                if (len < 0.0001) {
+                    mesh.visible = false;
+                    return;
+                }
+                mesh.visible = true;
+                mesh.position.copy(p1).add(vec.clone().multiplyScalar(0.5));
+                mesh.scale.set(1, len, 1);
+                const axis = new THREE.Vector3(0, 1, 0);
+                mesh.quaternion.setFromUnitVectors(axis, vec.clone().normalize());
+            }
+
+            updateHand(side, keypointsData, poseData) {
+                const handKey = side + '_hand';
+                const data = keypointsData[handKey];
+                const obj = this.handlers[side];
+
+                if (!obj) return;
+                if (!data || Object.keys(data).length === 0) {
+                    obj.group.visible = false;
+                    return;
+                }
+                obj.group.visible = true;
+
+                const names = [
+                    'wrist',
+                    'thumb_cmc', 'thumb_mcp', 'thumb_ip', 'thumb_tip',
+                    'index_mcp', 'index_pip', 'index_dip', 'index_tip',
+                    'middle_mcp', 'middle_pip', 'middle_dip', 'middle_tip',
+                    'ring_mcp', 'ring_pip', 'ring_dip', 'ring_tip',
+                    'pinky_mcp', 'pinky_pip', 'pinky_dip', 'pinky_tip'
+                ];
+
+                const scale = 2.0;
+                const getVecRaw = (val) => {
+                    if (!val) return null;
+                    let x, y, z;
+                    if (Array.isArray(val)) { x = val[0]; y = val[1]; z = val[2]; } else { x = val.x; y = val.y; z = val.z; }
+                    return new THREE.Vector3(
+                        (x - 0.5) * scale,
+                        -(y - 0.5) * scale + 1.2,
+                        -z * scale
+                    );
+                };
+
+                const getVec = (name) => {
+                    const k = side + '_' + name;
+                    return getVecRaw(data[k]) || new THREE.Vector3();
+                };
+
+                let offset = new THREE.Vector3(0, 0, 0);
+                if (poseData) {
+                    const pWrist = getVecRaw(poseData[side + '_wrist']);
+                    const hWrist = getVecRaw(data[side + '_wrist']);
+                    if (pWrist && hWrist) offset.subVectors(pWrist, hWrist);
+                }
+
+                // Apply a slight scale reduction (e.g., 0.85) to the hand joints
+                // relative to the wrist so the blue lines appear shorter.
+                const handScale = 0.75;
+                const hWristRaw = getVecRaw(data[side + '_wrist']) || new THREE.Vector3();
+
+                const points = names.map(n => {
+                    const localVec = getVec(n).sub(hWristRaw).multiplyScalar(handScale).add(hWristRaw);
+                    return localVec.add(offset);
+                });
+
+                points.forEach((p, i) => {
+                    if (obj.spheres[i]) obj.spheres[i].position.copy(p);
+                });
+
+                obj.tubes.forEach(t => {
+                    this.updateTube(t.mesh, points[t.p1], points[t.p2]);
+                });
+            }
+
+            updatePose(poseData) {
+                if (!poseData) return;
+                const obj = this.handlers.pose;
+                const scale = 2.0;
+
+                const getVec = (k) => {
+                    const val = poseData[k];
+                    if (!val) return null;
+                    let x, y, z;
+                    if (Array.isArray(val)) { x = val[0]; y = val[1]; z = val[2]; } else { x = val.x; y = val.y; z = val.z; }
+                    return new THREE.Vector3(
+                        (x - 0.5) * scale,
+                        -(y - 0.5) * scale + 1.2,
+                        -z * scale
+                    );
+                };
+
+                const ls = getVec('left_shoulder');
+                const rs = getVec('right_shoulder');
+                const lh = getVec('left_hip');
+                const rh = getVec('right_hip');
+
+                const pointsMap = {};
+                const jointNames = Object.keys(obj.spheres);
+                jointNames.forEach(name => {
+                    let p;
+                    if (name === 'mid_shoulder' && ls && rs) p = new THREE.Vector3().addVectors(ls, rs).multiplyScalar(0.5);
+                    else if (name === 'mid_hip' && lh && rh) p = new THREE.Vector3().addVectors(lh, rh).multiplyScalar(0.5);
+                    else if (name === 'head' || name === 'nose') {
+                        const mid_shoulder = (ls && rs) ? new THREE.Vector3().addVectors(ls, rs).multiplyScalar(0.5) : null;
+                        if (mid_shoulder) {
+                            p = mid_shoulder.clone();
+                            p.y += 0.4;
+                        } else {
+                            p = getVec(name);
+                        }
+                    }
+                    else if (name.includes('knee') || name.includes('ankle')) {
+                        const side = name.includes('left') ? 'left' : 'right';
+                        const hip = side === 'left' ? lh : rh;
+                        if (hip) {
+                            p = hip.clone();
+                            if (name.includes('knee')) p.y -= 0.7;
+                            else if (name.includes('ankle')) p.y -= 1.4;
+                        } else {
+                            p = getVec(name);
+                        }
+                    }
+                    else p = getVec(name);
+
+                    if (p) {
+                        obj.spheres[name].position.copy(p);
+                        obj.spheres[name].visible = true;
+                        pointsMap[name] = p;
+                    } else {
+                        obj.spheres[name].visible = false;
+                    }
+                });
+
+                obj.tubes.forEach(t => {
+                    const p1 = pointsMap[t.p1];
+                    const p2 = pointsMap[t.p2];
+                    if (p1 && p2) this.updateTube(t.mesh, p1, p2);
+                    else t.mesh.visible = false;
+                });
+            }
+
+        }
+
+        new OpenPose3DViewer();
+
+    </script>
+
+</body>
+
+</html>

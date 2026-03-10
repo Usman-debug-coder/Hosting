@@ -1,0 +1,310 @@
+{
+    "name": "",
+    "children": [
+        {
+            "name": "mixamorig:Hips",
+            "children": [
+                {
+                    "name": "mixamorig:Spine",
+                    "children": [
+                        {
+                            "name": "mixamorig:Spine1",
+                            "children": [
+                                {
+                                    "name": "mixamorig:Spine2",
+                                    "children": [
+                                        {
+                                            "name": "mixamorig:Neck",
+                                            "children": [
+                                                {
+                                                    "name": "mixamorig:Head",
+                                                    "children": [
+                                                        {
+                                                            "name": "mixamorig:HeadTop_End"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "name": "mixamorig:RightShoulder",
+                                            "children": [
+                                                {
+                                                    "name": "mixamorig:RightArm",
+                                                    "children": [
+                                                        {
+                                                            "name": "mixamorig:RightForeArm",
+                                                            "children": [
+                                                                {
+                                                                    "name": "mixamorig:RightHand",
+                                                                    "children": [
+                                                                        {
+                                                                            "name": "mixamorig:RightHandThumb1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:RightHandThumb2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:RightHandThumb3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:RightHandThumb4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:RightHandIndex1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:RightHandIndex2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:RightHandIndex3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:RightHandIndex4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:RightHandMiddle1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:RightHandMiddle2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:RightHandMiddle3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:RightHandMiddle4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:RightHandRing1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:RightHandRing2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:RightHandRing3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:RightHandRing4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:RightHandPinky1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:RightHandPinky2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:RightHandPinky3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:RightHandPinky4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "name": "mixamorig:LeftShoulder",
+                                            "children": [
+                                                {
+                                                    "name": "mixamorig:LeftArm",
+                                                    "children": [
+                                                        {
+                                                            "name": "mixamorig:LeftForeArm",
+                                                            "children": [
+                                                                {
+                                                                    "name": "mixamorig:LeftHand",
+                                                                    "children": [
+                                                                        {
+                                                                            "name": "mixamorig:LeftHandThumb1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:LeftHandThumb2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:LeftHandThumb3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:LeftHandThumb4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:LeftHandIndex1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:LeftHandIndex2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:LeftHandIndex3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:LeftHandIndex4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:LeftHandMiddle1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:LeftHandMiddle2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:LeftHandMiddle3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:LeftHandMiddle4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:LeftHandRing1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:LeftHandRing2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:LeftHandRing3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:LeftHandRing4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "name": "mixamorig:LeftHandPinky1",
+                                                                            "children": [
+                                                                                {
+                                                                                    "name": "mixamorig:LeftHandPinky2",
+                                                                                    "children": [
+                                                                                        {
+                                                                                            "name": "mixamorig:LeftHandPinky3",
+                                                                                            "children": [
+                                                                                                {
+                                                                                                    "name": "mixamorig:LeftHandPinky4"
+                                                                                                }
+                                                                                            ]
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "name": "mixamorig:RightUpLeg",
+                    "children": [
+                        {
+                            "name": "mixamorig:RightLeg",
+                            "children": [
+                                {
+                                    "name": "mixamorig:RightFoot",
+                                    "children": [
+                                        {
+                                            "name": "mixamorig:RightToeBase",
+                                            "children": [
+                                                {
+                                                    "name": "mixamorig:RightToe_End"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "name": "mixamorig:LeftUpLeg",
+                    "children": [
+                        {
+                            "name": "mixamorig:LeftLeg",
+                            "children": [
+                                {
+                                    "name": "mixamorig:LeftFoot",
+                                    "children": [
+                                        {
+                                            "name": "mixamorig:LeftToeBase",
+                                            "children": [
+                                                {
+                                                    "name": "mixamorig:LeftToe_End"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Beta_Surface"
+        },
+        {
+            "name": "Beta_Joints"
+        }
+    ]
+}

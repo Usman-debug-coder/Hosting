@@ -1,0 +1,9 @@
+openai-whisper
+ffmpeg-python
+nltk
+opencv-python
+mediapipe
+numpy
+flask
+flask-cors
+werkzeug

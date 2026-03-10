@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Sequence Player</title>
+    <style>
+        body {
+            background-color: #111;
+            color: #eee;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #viewer-container {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            position: relative;
+        }
+
+        img#display {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        #controls {
+            width: 100%;
+            padding: 20px;
+            background: #222;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            background: #444;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background: #666;
+        }
+
+        button:disabled {
+            background: #222;
+            color: #555;
+            cursor: not-allowed;
+        }
+
+        input[type="range"] {
+            width: 300px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-label {
+            padding: 10px 20px;
+            background: #007acc;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .file-label:hover {
+            background: #005f99;
+        }
+
+        #status {
+            font-family: monospace;
+            color: #aaa;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="viewer-container">
+        <div id="placeholder" style="color: #666;">Load images to begin...</div>
+        <img id="display" style="display: none;">
+    </div>
+
+    <div id="controls">
+        <div class="row">
+            <label class="file-label">
+                📂 Load Images Folder
+                <!-- webkitdirectory allows folder selection -->
+                <input type="file" id="folder-input" webkitdirectory multiple>
+            </label>
+            <span id="status">No images loaded</span>
+        </div>
+
+        <div class="row">
+            <button id="prev">⏮</button>
+            <button id="play">▶ Play</button>
+            <button id="pause" style="display: none;">⏸ Pause</button>
+            <button id="next">⏭</button>
+        </div>
+
+        <div class="row">
+            <span>Frame: <span id="frame-num">0</span> / <span id="total-frames">0</span></span>
+            <input type="range" id="scrubber" min="0" value="0" disabled>
+            <span>Speed: <span id="speed-display">1.0x</span></span>
+            <input type="range" id="speed" min="0.1" max="2.0" step="0.1" value="1.0">
+        </div>
+    </div>
+
+    <script>
+        const display = document.getElementById('display');
+        const placeholder = document.getElementById('placeholder');
+        const folderInput = document.getElementById('folder-input');
+        const playBtn = document.getElementById('play');
+        const pauseBtn = document.getElementById('pause');
+        const prevBtn = document.getElementById('prev');
+        const nextBtn = document.getElementById('next');
+        const scrubber = document.getElementById('scrubber');
+        const speedSlider = document.getElementById('speed');
+        const frameNumDisplay = document.getElementById('frame-num');
+        const totalFramesDisplay = document.getElementById('total-frames');
+        const statusDisplay = document.getElementById('status');
+        const speedDisplay = document.getElementById('speed-display');
+
+        let images = []; // Array of Image objects (or URLs)
+        let currentIndex = 0;
+        let isPlaying = false;
+        let fps = 30; // Default
+        let speed = 1.0;
+        let lastTime = 0;
+        let rafId = null;
+
+        folderInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+
+            // Filter strictly for images
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+
+            // Sort by name ensures frame_000, frame_001 order
+            imageFiles.sort((a, b) => a.name.localeCompare(b.name));
+
+            if (imageFiles.length === 0) {
+                statusDisplay.textContent = "No images found in folder.";
+                return;
+            }
+
+            statusDisplay.textContent = `Loading ${imageFiles.length} frames...`;
+
+            // Determine FPS from filename if possible? Or assume 30.
+
+            // Load all as ObjectURLs
+            images = imageFiles.map(file => URL.createObjectURL(file));
+
+            currentIndex = 0;
+            updateDisplay();
+
+            scrubber.max = images.length - 1;
+            scrubber.disabled = false;
+            totalFramesDisplay.textContent = images.length;
+
+            placeholder.style.display = 'none';
+            display.style.display = 'block';
+
+            statusDisplay.textContent = `Loaded ${images.length} frames.`;
+            playBtn.disabled = false;
+            prevBtn.disabled = false;
+            nextBtn.disabled = false;
+        });
+
+        function updateDisplay() {
+            if (images.length === 0) return;
+            display.src = images[currentIndex];
+            frameNumDisplay.textContent = currentIndex + 1;
+            scrubber.value = currentIndex;
+        }
+
+        playBtn.addEventListener('click', () => {
+            isPlaying = true;
+            playBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            lastTime = performance.now();
+            loop(lastTime);
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            isPlaying = false;
+            playBtn.style.display = 'inline-block';
+            pauseBtn.style.display = 'none';
+            if (rafId) cancelAnimationFrame(rafId);
+        });
+
+        function loop(timestamp) {
+            if (!isPlaying) return;
+
+            const interval = 1000 / (fps * speed);
+            const elapsed = timestamp - lastTime;
+
+            if (elapsed > interval) {
+                currentIndex++;
+                if (currentIndex >= images.length) {
+                    currentIndex = 0; // Loop
+                }
+                updateDisplay();
+                lastTime = timestamp - (elapsed % interval);
+            }
+
+            rafId = requestAnimationFrame(loop);
+        }
+
+        prevBtn.addEventListener('click', () => {
+            currentIndex--;
+            if (currentIndex < 0) currentIndex = images.length - 1;
+            updateDisplay();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            currentIndex++;
+            if (currentIndex >= images.length) currentIndex = 0;
+            updateDisplay();
+        });
+
+        scrubber.addEventListener('input', (e) => {
+            currentIndex = parseInt(e.target.value);
+            updateDisplay();
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+            speedDisplay.textContent = speed + 'x';
+        });
+
+    </script>
+</body>
+
+</html>

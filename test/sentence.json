@@ -1,0 +1,656 @@
+[
+    {
+        "gloss_word": "are_you_deaf"
+    },
+    {
+        "gloss_word": "are_you_hungry"
+    },
+    {
+        "gloss_word": "are_you_ready"
+    },
+    {
+        "gloss_word": "Assalam-o-Alaikum"
+    },
+    {
+        "gloss_word": "beware"
+    },
+    {
+        "gloss_word": "call_the_ambulance"
+    },
+    {
+        "gloss_word": "can_I_help_you"
+    },
+    {
+        "gloss_word": "can_I_take_your_order"
+    },
+    {
+        "gloss_word": "can_I_use_the_toilet"
+    },
+    {
+        "gloss_word": "Close_the_door"
+    },
+    {
+        "gloss_word": "Close_the_window"
+    },
+    {
+        "gloss_word": "come_here!"
+    },
+    {
+        "gloss_word": "come_visit_me_sometime"
+    },
+    {
+        "gloss_word": "Congratulations!"
+    },
+    {
+        "gloss_word": "Did_you_ask_him"
+    },
+    {
+        "gloss_word": "Did_you_eat"
+    },
+    {
+        "gloss_word": "Did_you_pass_or_fail"
+    },
+    {
+        "gloss_word": "Did_you_understand"
+    },
+    {
+        "gloss_word": "Do_you_allow_animals"
+    },
+    {
+        "gloss_word": "Do_you_feel_all_right"
+    },
+    {
+        "gloss_word": "Do_you_go_to_school"
+    },
+    {
+        "gloss_word": "Do_you_have_a_pet"
+    },
+    {
+        "gloss_word": "Do_you_have_any_aspirin"
+    },
+    {
+        "gloss_word": "Do_you_have_more_of_this"
+    },
+    {
+        "gloss_word": "Do_you_know_where_I_can_find_a_room_here"
+    },
+    {
+        "gloss_word": "Do_you_like_to_watch_TV"
+    },
+    {
+        "gloss_word": "Do_you_speak_English"
+    },
+    {
+        "gloss_word": "Do_you_use_a_hearing_aid"
+    },
+    {
+        "gloss_word": "Do_you_want_a_soft_drink"
+    },
+    {
+        "gloss_word": "Do_you_want_milk_and_sugar"
+    },
+    {
+        "gloss_word": "Do_you_want_to_go_to_the_movies"
+    },
+    {
+        "gloss_word": "doesn't_matter"
+    },
+    {
+        "gloss_word": "Don't_touch"
+    },
+    {
+        "gloss_word": "Eid_Mubarak"
+    },
+    {
+        "gloss_word": "Excuse_me"
+    },
+    {
+        "gloss_word": "Go_away!"
+    },
+    {
+        "gloss_word": "good_afternoon"
+    },
+    {
+        "gloss_word": "good_evening"
+    },
+    {
+        "gloss_word": "good_morning"
+    },
+    {
+        "gloss_word": "goodbye"
+    },
+    {
+        "gloss_word": "Happy_New_Year!"
+    },
+    {
+        "gloss_word": "Have_a_nice_day!"
+    },
+    {
+        "gloss_word": "Have_you_eaten"
+    },
+    {
+        "gloss_word": "hello"
+    },
+    {
+        "gloss_word": "how_are_you"
+    },
+    {
+        "gloss_word": "How_can_I_help_you"
+    },
+    {
+        "gloss_word": "How_do_I_get_there"
+    },
+    {
+        "gloss_word": "How_do_you_feel"
+    },
+    {
+        "gloss_word": "How_far_is_it"
+    },
+    {
+        "gloss_word": "how_far"
+    },
+    {
+        "gloss_word": "How_long_are_you_staying"
+    },
+    {
+        "gloss_word": "how_long"
+    },
+    {
+        "gloss_word": "How_many_children_do_you_have"
+    },
+    {
+        "gloss_word": "how_many"
+    },
+    {
+        "gloss_word": "How_much_does_it_cost"
+    },
+    {
+        "gloss_word": "how_much"
+    },
+    {
+        "gloss_word": "how_often"
+    },
+    {
+        "gloss_word": "how_old_are_you"
+    },
+    {
+        "gloss_word": "I_am_a_student"
+    },
+    {
+        "gloss_word": "I_am_learning_sign_language"
+    },
+    {
+        "gloss_word": "I_am_studying_to_be_an_interpreter"
+    },
+    {
+        "gloss_word": "I_do_not_believe_you"
+    },
+    {
+        "gloss_word": "I_do_not_like_this"
+    },
+    {
+        "gloss_word": "I_do_not_understand"
+    },
+    {
+        "gloss_word": "I_have_a_question"
+    },
+    {
+        "gloss_word": "I_have_to_buy_some_medicine"
+    },
+    {
+        "gloss_word": "I_have_to_go_shopping"
+    },
+    {
+        "gloss_word": "I_like_to_complete_my_work_early"
+    },
+    {
+        "gloss_word": "I_need_to_go_to_the_bank"
+    },
+    {
+        "gloss_word": "I_need_to_wash_my_shirt"
+    },
+    {
+        "gloss_word": "I_speak_a_little_bit"
+    },
+    {
+        "gloss_word": "I_started_a_computer_class_today"
+    },
+    {
+        "gloss_word": "I_studied_all_night"
+    },
+    {
+        "gloss_word": "I_want_to_visit_the_deaf_club"
+    },
+    {
+        "gloss_word": "I_was_born_deaf"
+    },
+    {
+        "gloss_word": "I_went_to_a_school_for_hearing_children"
+    },
+    {
+        "gloss_word": "I_will_be_back_soon"
+    },
+    {
+        "gloss_word": "I_would_like_to_interview_for_this_job"
+    },
+    {
+        "gloss_word": "I'll_see_you_later"
+    },
+    {
+        "gloss_word": "Is_it_broken"
+    },
+    {
+        "gloss_word": "Is_it_far_from_here"
+    },
+    {
+        "gloss_word": "Is_it_true"
+    },
+    {
+        "gloss_word": "Is_somebody_meeting_you"
+    },
+    {
+        "gloss_word": "Is_that_enough_for_you"
+    },
+    {
+        "gloss_word": "It_was_cold_this_morning"
+    },
+    {
+        "gloss_word": "Let's_go_to_a_restaurant"
+    },
+    {
+        "gloss_word": "Math_is_a_difficult_subject_for_me"
+    },
+    {
+        "gloss_word": "May_I_have_your_business_card"
+    },
+    {
+        "gloss_word": "maybe"
+    },
+    {
+        "gloss_word": "Maybe_it_will_rain_tomorrow"
+    },
+    {
+        "gloss_word": "My_brother_is_younger_than_me"
+    },
+    {
+        "gloss_word": "My_internet_connection_is_slow"
+    },
+    {
+        "gloss_word": "my_name_is.."
+    },
+    {
+        "gloss_word": "My_sign_language_has_already_improved"
+    },
+    {
+        "gloss_word": "Nice_to_meet_you"
+    },
+    {
+        "gloss_word": "No_talking_during_the_test"
+    },
+    {
+        "gloss_word": "please"
+    },
+    {
+        "gloss_word": "See_you_later!"
+    },
+    {
+        "gloss_word": "Sign_slowly,_please"
+    },
+    {
+        "gloss_word": "Sixty_thousand_people_live_in_my_city"
+    },
+    {
+        "gloss_word": "Smoking_is_not_allowed"
+    },
+    {
+        "gloss_word": "thank_you"
+    },
+    {
+        "gloss_word": "Thank_you_for_dining_with_us."
+    },
+    {
+        "gloss_word": "The_cake_is_in_the_oven."
+    },
+    {
+        "gloss_word": "The_flight_has_been_delayed_an_hour."
+    },
+    {
+        "gloss_word": "The_garbage_truck_comes_once_a_week."
+    },
+    {
+        "gloss_word": "The_police_station_is_two_blocks_away."
+    },
+    {
+        "gloss_word": "The_teacher_asked_me_a_lot_of_questions."
+    },
+    {
+        "gloss_word": "there_has_been_an_accident"
+    },
+    {
+        "gloss_word": "There_is_no_sign_for_that;_you_have_to_fingerspell_it."
+    },
+    {
+        "gloss_word": "This_is_very_important."
+    },
+    {
+        "gloss_word": "walaikum-as-salaam"
+    },
+    {
+        "gloss_word": "welcome"
+    },
+    {
+        "gloss_word": "well_done!"
+    },
+    {
+        "gloss_word": "what_for"
+    },
+    {
+        "gloss_word": "what_is_your_email_address"
+    },
+    {
+        "gloss_word": "what_is_your_name"
+    },
+    {
+        "gloss_word": "what_is_your_telephone_number"
+    },
+    {
+        "gloss_word": "what"
+    },
+    {
+        "gloss_word": "when"
+    },
+    {
+        "gloss_word": "Where_do_you_live"
+    },
+    {
+        "gloss_word": "where"
+    },
+    {
+        "gloss_word": "which"
+    },
+    {
+        "gloss_word": "who"
+    },
+    {
+        "gloss_word": "whose"
+    },
+    {
+        "gloss_word": "why"
+    },
+    {
+        "gloss_word": "with_whom"
+    },
+    {
+        "gloss_word": "Wow!"
+    },
+    {
+        "gloss_word": "I_am_sick"
+    },
+    {
+        "gloss_word": "I_need_to_apply_for_leave."
+    },
+    {
+        "gloss_word": "I_will_be_late"
+    },
+    {
+        "gloss_word": "After_3_months,_visit_again"
+    },
+    {
+        "gloss_word": "anesthesia_of_eye_(numbness_of_eye)"
+    },
+    {
+        "gloss_word": "Are_you_muslim_or_non-muslim"
+    },
+    {
+        "gloss_word": "Are_you_receiving_treatment_from_any_other_doctor_or_hospital"
+    },
+    {
+        "gloss_word": "Are_you_renting_or_do_you_own_your_house"
+    },
+    {
+        "gloss_word": "Are_you_taking_consultation_from_another_doctor"
+    },
+    {
+        "gloss_word": "Are_you_wearing_glasses_for_the_first_time"
+    },
+    {
+        "gloss_word": "Check_your_feet_daily"
+    },
+    {
+        "gloss_word": "Checkup_of_your_eye_sight"
+    },
+    {
+        "gloss_word": "Chemical_injury_of_eyes"
+    },
+    {
+        "gloss_word": "Come_tomorrow_for_surgery"
+    },
+    {
+        "gloss_word": "Cut_your_nails_after_bath_and_don't_cut_corners"
+    },
+    {
+        "gloss_word": "Do_you_feel_dizzy"
+    },
+    {
+        "gloss_word": "Do_you_feel_itching"
+    },
+    {
+        "gloss_word": "Do_you_have_any_debts"
+    },
+    {
+        "gloss_word": "Do_you_have_any_assets"
+    },
+    {
+        "gloss_word": "Do_you_have_bruise_or_irritation_in_your_feet"
+    },
+    {
+        "gloss_word": "Do_you_have_diabetes"
+    },
+    {
+        "gloss_word": "Do_you_have_goldsilver"
+    },
+    {
+        "gloss_word": "Do_you_have_trade_items"
+    },
+    {
+        "gloss_word": "Do_your_handsfeet_get_numb"
+    },
+    {
+        "gloss_word": "Does_anyone_in_your_family_have_diabetes"
+    },
+    {
+        "gloss_word": "Does_your_eye_feel_itchy"
+    },
+    {
+        "gloss_word": "Don't_be_afraid"
+    },
+    {
+        "gloss_word": "Don't_put_pressure_on_your_eye"
+    },
+    {
+        "gloss_word": "Don't_walk_with_bare_feet_on_grass"
+    },
+    {
+        "gloss_word": "During_studies,_is_your_vision_weak"
+    },
+    {
+        "gloss_word": "eye_is_red"
+    },
+    {
+        "gloss_word": "Family_medical_history"
+    },
+    {
+        "gloss_word": "Feeling_of_hotness_or_coldness"
+    },
+    {
+        "gloss_word": "How_long_have_you_been_diabetic"
+    },
+    {
+        "gloss_word": "How_long_have_you_been_facing_this_problem"
+    },
+    {
+        "gloss_word": "How_long_have_you_been_suffering_with_this_disease"
+    },
+    {
+        "gloss_word": "How_long_have_you_been_wearing_glasses"
+    },
+    {
+        "gloss_word": "How_many_kids_do_you_have"
+    },
+    {
+        "gloss_word": "How_many_times_do_you_pass_urine_at_night"
+    },
+    {
+        "gloss_word": "I_forgot_to_bring_my_registration_card."
+    },
+    {
+        "gloss_word": "Is_blood_pressure_high_or_low"
+    },
+    {
+        "gloss_word": "Is_he_eligible_for_Zakat_or_donation_support"
+    },
+    {
+        "gloss_word": "Is_the_line_straight_or_crooked"
+    },
+    {
+        "gloss_word": "Is_this_your_first_visit"
+    },
+    {
+        "gloss_word": "Is_this_your_follow_up_visit"
+    },
+    {
+        "gloss_word": "Is_your_vision_clear"
+    },
+    {
+        "gloss_word": "Keep_your_feet_moisturized"
+    },
+    {
+        "gloss_word": "need_cash_payment"
+    },
+    {
+        "gloss_word": "Next_time,_bring_card_with_you"
+    },
+    {
+        "gloss_word": "OPD_Refraction_Department"
+    },
+    {
+        "gloss_word": "operation_in_young_age"
+    },
+    {
+        "gloss_word": "payment_for_blood_test"
+    },
+    {
+        "gloss_word": "Pediatric_Department"
+    },
+    {
+        "gloss_word": "registration_room"
+    },
+    {
+        "gloss_word": "regular_checkup"
+    },
+    {
+        "gloss_word": "Tests_are_cheap_here"
+    },
+    {
+        "gloss_word": "Tests_are_expensive_in_other_laboratories"
+    },
+    {
+        "gloss_word": "The_eye's_membrane_needs_to_be_clear"
+    },
+    {
+        "gloss_word": "The_retina_is_weak"
+    },
+    {
+        "gloss_word": "Use_cotton_socks"
+    },
+    {
+        "gloss_word": "Use_cream_before_wearing_socks"
+    },
+    {
+        "gloss_word": "Use_food_chart"
+    },
+    {
+        "gloss_word": "Use_simple_shoe_with_half_inch_sole"
+    },
+    {
+        "gloss_word": "Use_SMBG_(Self-Management_Blood_Glucose)"
+    },
+    {
+        "gloss_word": "Visit_reference"
+    },
+    {
+        "gloss_word": "We_are_bearing_all_your_expenses"
+    },
+    {
+        "gloss_word": "We_are_supporting_you_with_some_amount"
+    },
+    {
+        "gloss_word": "We_can't_operate"
+    },
+    {
+        "gloss_word": "welfare_support_amount"
+    },
+    {
+        "gloss_word": "What_are_your_expenses"
+    },
+    {
+        "gloss_word": "What_is_the_condition_of_your_current_glasses"
+    },
+    {
+        "gloss_word": "What_is_your_father's_name"
+    },
+    {
+        "gloss_word": "What_is_your_husband's_name"
+    },
+    {
+        "gloss_word": "What_is_your_job"
+    },
+    {
+        "gloss_word": "What_is_your_monthly_earning"
+    },
+    {
+        "gloss_word": "What_is_your_monthly_salary"
+    },
+    {
+        "gloss_word": "When_did_you_have_surgery"
+    },
+    {
+        "gloss_word": "When_do_you_need_this_report"
+    },
+    {
+        "gloss_word": "Which_medicine_are_you_using"
+    },
+    {
+        "gloss_word": "You_have_cataract_disease"
+    },
+    {
+        "gloss_word": "Your_eye_is_larger_than_normal_size"
+    },
+    {
+        "gloss_word": "Your_eye_is_smaller_than_normal_size"
+    },
+    {
+        "gloss_word": "Dry_your_feet_properly_after_taking_a_bath"
+    },
+    {
+        "gloss_word": "Eid"
+    },
+    {
+        "gloss_word": "how"
+    },
+    {
+        "gloss_word": "It_is_fine."
+    },
+    {
+        "gloss_word": "It's_up_to_you"
+    },
+    {
+        "gloss_word": "Stay_here_today"
+    },
+    {
+        "gloss_word": "what_is_your_e-mail_address"
+    },
+    {
+        "gloss_word": "your_language"
+    }
+]

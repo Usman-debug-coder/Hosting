@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wireframe Hand Mesh Viewer</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            color: #fff;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        #container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            width: 300px;
+            backdrop-filter: blur(5px);
+        }
+
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 1.2rem;
+            background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        button {
+            background: #3a7bd5;
+            border: none;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #00d2ff;
+        }
+
+        button:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: #666;
+            font-family: monospace;
+        }
+
+        #scrubber-container {
+            margin-top: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: #00d2ff;
+        }
+    </style>
+    <!-- Import Maps Polyfill -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <div id="container"></div>
+    <div id="ui-layer">
+        <h1>Wireframe Hand Mesh</h1>
+
+        <div class="control-group">
+            <label>Load Animation Data (JSON)</label>
+            <input type="file" id="json-input" accept=".json">
+        </div>
+
+        <div class="control-group">
+            <label>Playback</label>
+            <div style="display: flex;">
+                <button id="play-btn" disabled>Play</button>
+                <button id="pause-btn" disabled style="display: none;">Pause</button>
+                <button id="stop-btn" disabled>Reset</button>
+            </div>
+            <div id="scrubber-container">
+                <span id="frame-display">0</span>
+                <input type="range" id="scrubber" min="0" value="0" disabled>
+                <span id="total-frames">0</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Speed: <span id="speed-val">1.0x</span></label>
+            <input type="range" id="speed-slider" min="0.1" max="2.0" step="0.1" value="1.0">
+        </div>
+
+        <div class="stats" id="status">Waiting for data...</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        class WireframeViewer {
+            constructor() {
+                this.animationData = null;
+                this.currentFrame = 0;
+                this.state = 'idle'; // idle, playing
+                this.lastTime = 0;
+                this.speed = 1.0;
+
+                // Color configuration
+                this.colors = {
+                    leftHand: 0xff0066, // Pinkish
+                    rightHand: 0x00ccff, // Cyan
+                    pose: 0xcccccc      // Grey
+                };
+
+                this.hands = {
+                    left: null,
+                    right: null,
+                    pose: null
+                };
+
+                this.initScene();
+                this.setupControls();
+            }
+
+            initScene() {
+                // Scene
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x050510);
+
+                // Grid
+                const grid = new THREE.GridHelper(20, 20, 0x333333, 0x111111);
+                this.scene.add(grid);
+
+                // Camera
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 100);
+                this.camera.position.set(0, 1.5, 2);
+
+                // Renderer
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+                document.getElementById('container').appendChild(this.renderer.domElement);
+
+                // Controls
+                this.orbit = new OrbitControls(this.camera, this.renderer.domElement);
+                this.orbit.target.set(0, 1, 0);
+                this.orbit.update();
+
+                // Lights (for aesthetic flare, though lines are implementation wise unlit)
+                // We'll use BasicMaterial or LineBasicMaterial so lights aren't strictly needed for the wireframe,
+                // but good if we add spheres for joints later.
+                const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+                this.scene.add(ambient);
+
+                // Resize handler
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                // Start Loop
+                this.renderer.setAnimationLoop((t) => this.animate(t));
+
+                // Initialize Geometry containers
+                this.createHandGeometry('left');
+                this.createHandGeometry('right');
+                this.createPoseGeometry();
+            }
+
+            createHandGeometry(side) {
+                // 21 joints, map to lines
+                // Connections
+                const connections = [
+                    // Thumb
+                    [0, 1], [1, 2], [2, 3], [3, 4],
+                    // Index
+                    [0, 5], [5, 6], [6, 7], [7, 8],
+                    // Middle
+                    [0, 9], [9, 10], [10, 11], [11, 12],
+                    // Ring
+                    [0, 13], [13, 14], [14, 15], [15, 16],
+                    // Pinky
+                    [0, 17], [17, 18], [18, 19], [19, 20],
+                    // Palm details (optional, connecting MCPs)
+                    [5, 9], [9, 13], [13, 17]
+                ];
+
+                // Create geometry
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(connections.length * 2 * 3); // 2 points per line * 3 coords
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+                const material = new THREE.LineBasicMaterial({
+                    color: side === 'left' ? this.colors.leftHand : this.colors.rightHand,
+                    linewidth: 2,
+                    transparent: true,
+                    opacity: 0.8,
+                    depthTest: false // See through
+                });
+
+                const lines = new THREE.LineSegments(geometry, material);
+                lines.renderOrder = 1; // Draw on top
+
+                // Add joint dots
+                const jointGeo = new THREE.BufferGeometry();
+                const jointPos = new Float32Array(21 * 3);
+                jointGeo.setAttribute('position', new THREE.BufferAttribute(jointPos, 3));
+                const jointMat = new THREE.PointsMaterial({
+                    color: 0xffffff,
+                    size: 0.03, // meters
+                    sizeAttenuation: true
+                });
+                const points = new THREE.Points(jointGeo, jointMat);
+
+                const group = new THREE.Group();
+                group.add(lines);
+                group.add(points);
+                group.visible = false; // Hide until data
+
+                this.scene.add(group);
+                this.hands[side] = { group, lines, points, connections };
+            }
+
+            createPoseGeometry() {
+                // Shoulder -> Elbow -> Wrist
+                const connections = [
+                    ['left_shoulder', 'left_elbow'],
+                    ['left_elbow', 'left_wrist'],
+                    ['right_shoulder', 'right_elbow'],
+                    ['right_elbow', 'right_wrist'],
+                    ['left_shoulder', 'right_shoulder'] // Clavicle
+                ];
+
+                // We don't verify specific indices here, we'll map by name dynamically in update
+                // But we need a buffer size. 5 lines = 10 points.
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(connections.length * 2 * 3);
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+                const material = new THREE.LineBasicMaterial({
+                    color: this.colors.pose,
+                    linewidth: 1,
+                    opacity: 0.5,
+                    transparent: true
+                });
+
+                const lines = new THREE.LineSegments(geometry, material);
+                this.scene.add(lines);
+                this.hands.pose = { lines, connections };
+            }
+
+            setupControls() {
+                const jsonInput = document.getElementById('json-input');
+                const playBtn = document.getElementById('play-btn');
+                const pauseBtn = document.getElementById('pause-btn');
+                const stopBtn = document.getElementById('stop-btn');
+                const scrubber = document.getElementById('scrubber');
+                const speedSlider = document.getElementById('speed-slider');
+
+                jsonInput.addEventListener('change', (e) => this.loadJSON(e.target.files[0]));
+
+                playBtn.addEventListener('click', () => {
+                    this.state = 'playing';
+                    playBtn.style.display = 'none';
+                    pauseBtn.style.display = 'inline-block';
+                });
+
+                pauseBtn.addEventListener('click', () => {
+                    this.state = 'paused';
+                    playBtn.style.display = 'inline-block';
+                    pauseBtn.style.display = 'none';
+                });
+
+                stopBtn.addEventListener('click', () => {
+                    this.state = 'idle';
+                    this.currentFrame = 0;
+                    this.updateFrameDisplay(); // Use specific UI update
+                    this.updateModel(); // Use specific 3D update
+                    playBtn.style.display = 'inline-block';
+                    pauseBtn.style.display = 'none';
+                });
+
+                scrubber.addEventListener('input', (e) => {
+                    this.currentFrame = parseInt(e.target.value);
+                    this.state = 'paused';
+                    this.updateFrameDisplay();
+                    this.updateModel();
+                    playBtn.style.display = 'inline-block';
+                    pauseBtn.style.display = 'none';
+                });
+
+                speedSlider.addEventListener('input', (e) => {
+                    this.speed = parseFloat(e.target.value);
+                    document.getElementById('speed-val').textContent = this.speed + 'x';
+                });
+            }
+
+            async loadJSON(file) {
+                try {
+                    const text = await file.text();
+                    this.animationData = JSON.parse(text);
+
+                    document.getElementById('status').textContent = `Loaded ${this.animationData.frames.length} frames`;
+
+                    // Update UI
+                    const scrubber = document.getElementById('scrubber');
+                    scrubber.max = this.animationData.frames.length - 1;
+                    scrubber.disabled = false;
+
+                    document.getElementById('total-frames').textContent = this.animationData.frames.length - 1;
+                    document.getElementById('play-btn').disabled = false;
+                    document.getElementById('stop-btn').disabled = false;
+
+                    // Reset
+                    this.currentFrame = 0;
+                    this.updateFrameDisplay();
+                    this.updateModel();
+
+                    // Try to auto-center camera on first frame data
+                    this.autoCenter();
+
+                } catch (e) {
+                    console.error(e);
+                    document.getElementById('status').textContent = "Error loading JSON";
+                }
+            }
+
+            autoCenter() {
+                if (!this.animationData) return;
+                const frame = this.animationData.frames[0];
+                // Try reasonable default
+                this.camera.position.set(0, 1.5, 2.5);
+                this.orbit.target.set(0, 1, 0);
+            }
+
+            animate(t) {
+                if (this.state === 'playing' && this.animationData) {
+                    const dt = t - this.lastTime;
+                    const interval = 1000 / (30 * this.speed); // Assume 30fps
+
+                    if (dt > interval) {
+                        this.currentFrame++;
+                        if (this.currentFrame >= this.animationData.frames.length) {
+                            this.currentFrame = 0; // Loop
+                        }
+                        this.updateFrameDisplay();
+                        this.updateModel();
+                        this.lastTime = t;
+                    }
+                } else {
+                    this.lastTime = t;
+                }
+
+                this.orbit.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            updateFrameDisplay() {
+                document.getElementById('frame-display').textContent = this.currentFrame;
+                document.getElementById('scrubber').value = this.currentFrame;
+            }
+
+            updateModel() {
+                if (!this.animationData) return;
+                const frame = this.animationData.frames[this.currentFrame];
+                if (!frame || !frame.keypoints) return;
+
+                this.updateHand('left', frame.keypoints);
+                this.updateHand('right', frame.keypoints);
+                this.updatePose(frame.keypoints.pose);
+            }
+
+            updateHand(side, keypointsData) {
+                // keypointsData contains pose, left_hand, right_hand
+                const handKey = side + '_hand'; // e.g. 'left_hand'
+                const data = keypointsData[handKey];
+
+                const obj = this.hands[side];
+                if (!obj) return;
+
+                // If no data for this hand in this frame, hide it
+                // Data is empty object {} if not detected
+                if (!data || Object.keys(data).length === 0) {
+                    obj.group.visible = false;
+                    return;
+                }
+
+                obj.group.visible = true;
+
+                // Invert Y for render? MediaPipe y is top - down (0-1).
+                // In 3D World: Y is Up. 
+                // So Y_3d = 1.0 - Y_mp ? Or just -Y_mp.
+                // Let's use -Y_mp.
+                // And center it. MediaPipe coords 0.5, 0.5.
+                // Let's map 0..1 to -1..1 or similar.
+
+                // Helper to get Vec3 from data dict
+                const getVec = (name) => {
+                    const k = side + '_' + name; // e.g. left_wrist
+                    // Access from local 'data' dict which contains 'left_wrist' etc.
+                    // Wait, in previous step I saw 'left_hand' dict has keys like 'left_wrist', 'left_thumb_cmc' etc.
+                    // But in Python extraction code: 
+                    // keypoints[f'{hand_label}_wrist'] = ...
+                    // So yes, keys inside 'left_hand' dict are fully qualified 'left_wrist'.
+
+                    const val = data[k];
+                    if (!val) return new THREE.Vector3();
+
+                    // Val is array [x, y, z] or obj {x, y, z}
+                    let x, y, z;
+                    if (Array.isArray(val)) { x = val[0]; y = val[1]; z = val[2]; }
+                    else { x = val.x; y = val.y; z = val.z; }
+
+                    // Transformation to 3D Space
+                    // Scale X Y Z to be roughly human scale in meters
+                    // MP coords are 0-1 relative to image frame. 
+                    // Assuming roughly 2m frame height.
+                    const scale = 2.0;
+
+                    // X: 0..1 -> -1..1
+                    // Y: 0..1 (top down) -> 1..-1 (bottom up)
+                    // Z: Relative depth.
+
+                    return new THREE.Vector3(
+                        (x - 0.5) * scale,
+                        -(y - 0.5) * scale + 1.2, // Offset up to chest height roughly
+                        z * scale
+                    );
+                };
+
+                // Map landmarks by index logic
+                // 0: wrist
+                // 1-4: Thumb
+                // 5-8: Index
+                // 9-12: Middle
+                // 13-16: Ring
+                // 17-20: Pinky
+                const names = [
+                    'wrist',
+                    'thumb_cmc', 'thumb_mcp', 'thumb_ip', 'thumb_tip',
+                    'index_mcp', 'index_pip', 'index_dip', 'index_tip',
+                    'middle_mcp', 'middle_pip', 'middle_dip', 'middle_tip',
+                    'ring_mcp', 'ring_pip', 'ring_dip', 'ring_tip',
+                    'pinky_mcp', 'pinky_pip', 'pinky_dip', 'pinky_tip'
+                ];
+
+                const points = names.map(n => getVec(n));
+
+                // Update Lines
+                const posAttr = obj.lines.geometry.attributes.position;
+                let idx = 0;
+
+                obj.connections.forEach(pair => {
+                    const i1 = pair[0];
+                    const i2 = pair[1];
+                    const p1 = points[i1];
+                    const p2 = points[i2];
+
+                    posAttr.setXYZ(idx++, p1.x, p1.y, p1.z);
+                    posAttr.setXYZ(idx++, p2.x, p2.y, p2.z);
+                });
+
+                posAttr.needsUpdate = true;
+
+                // Update Points
+                const dotAttr = obj.points.geometry.attributes.position;
+                points.forEach((p, i) => {
+                    dotAttr.setXYZ(i, p.x, p.y, p.z);
+                });
+                dotAttr.needsUpdate = true;
+            }
+
+            updatePose(poseData) {
+                if (!poseData) return;
+                const obj = this.hands.pose;
+                const posAttr = obj.lines.geometry.attributes.position;
+                let idx = 0;
+
+                const getVec = (k) => {
+                    const val = poseData[k];
+                    if (!val) return new THREE.Vector3();
+                    let x, y, z;
+                    if (Array.isArray(val)) { x = val[0]; y = val[1]; z = val[2]; }
+                    else { x = val.x; y = val.y; z = val.z; }
+
+                    const scale = 2.0;
+                    return new THREE.Vector3(
+                        (x - 0.5) * scale,
+                        -(y - 0.5) * scale + 1.2,
+                        z * scale
+                    );
+                };
+
+                obj.connections.forEach(pair => {
+                    const p1 = getVec(pair[0]); // name e.g. 'left_shoulder'
+                    const p2 = getVec(pair[1]);
+
+                    posAttr.setXYZ(idx++, p1.x, p1.y, p1.z);
+                    posAttr.setXYZ(idx++, p2.x, p2.y, p2.z);
+                });
+
+                posAttr.needsUpdate = true;
+            }
+        }
+
+        new WireframeViewer();
+    </script>
+</body>
+
+</html>

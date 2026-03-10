@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skeleton Animation Viewer</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --panel-bg: rgba(0, 0, 0, 0.8);
+            --accent-color: #4a90e2;
+            --text-color: #e0e0e0;
+            --highlight-color: #00ff88;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #header {
+            padding: 15px 20px;
+            background: linear-gradient(90deg, #2c3e50, #4ca1af);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        #main-container {
+            flex: 1;
+            display: flex;
+            position: relative;
+            background: #0f0f1a;
+        }
+
+        #canvas-wrapper {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            background: #000;
+        }
+
+        #controls-panel {
+            width: 300px;
+            background: var(--panel-bg);
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            overflow-y: auto;
+        }
+
+        .control-group {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .control-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 0.85rem;
+        }
+
+        button {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-color);
+        }
+
+        #status-bar {
+            padding: 5px 20px;
+            font-size: 0.85rem;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .value-display {
+            font-family: monospace;
+            color: var(--highlight-color);
+            margin-left: 5px;
+        }
+
+        #frame-list {
+            height: 150px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+
+        .frame-item {
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .frame-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .frame-item.active {
+            background: rgba(74, 144, 226, 0.3);
+            color: var(--highlight-color);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="header">
+        <h1>Skeleton Animation Viewer</h1>
+        <div id="status-text">Waiting for data...</div>
+    </div>
+
+    <div id="main-container">
+        <div id="canvas-wrapper">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div id="controls-panel">
+            <div class="control-group">
+                <span class="control-label">1. Load Data</span>
+                <input type="file" id="json-upload" accept=".json">
+                <div style="font-size: 0.75rem; color: #888; margin-top: 5px;">Upload animation_data.json</div>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">2. Load Images (Optional)</span>
+                <input type="file" id="images-upload" accept="image/*" multiple webkitdirectory>
+                <div style="font-size: 0.75rem; color: #888; margin-top: 5px;">Select folder with original frames</div>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">Playback</span>
+                <div class="btn-group">
+                    <button id="prev-btn">⏮</button>
+                    <button id="play-btn">▶ Play</button>
+                    <button id="pause-btn" style="display:none;">⏸ Pause</button>
+                    <button id="next-btn">⏭</button>
+                </div>
+                <div style="margin-top: 10px;">
+                    <span class="control-label">Speed: <span id="speed-val" class="value-display">1.0x</span></span>
+                    <input type="range" id="speed-slider" min="0.1" max="2.0" step="0.1" value="1.0">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">Display Options</span>
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                    <input type="checkbox" id="show-image" checked> Show Original Image
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                    <input type="checkbox" id="show-skeleton" checked> Show Skeleton
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px;">
+                    <input type="checkbox" id="show-points" checked> Show Joints
+                </label>
+            </div>
+
+            <div class="control-group" style="flex: 1; display: flex; flex-direction: column;">
+                <span class="control-label">Frame List</span>
+                <div id="frame-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-bar">
+        <div id="frame-info">Frame: 0 / 0</div>
+        <div id="time-info">Time: 0.00s</div>
+    </div>
+
+    <script>
+        // Check if THREE is loaded - Wait, this is skeleton viewer, pure Canvas API
+
+        class SkeletonViewer {
+            constructor() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.animationData = null;
+                this.images = {}; // Map image name -> Image object
+                this.currentFrameIndex = 0;
+                this.isPlaying = false;
+                this.fps = 30;
+                this.speed = 1.0;
+                this.lastTime = 0;
+                this.rafId = null;
+
+                // Drawing settings
+                this.colors = {
+                    body_left: '#ff0000',    // Red (Left Arm/Leg) - OpenPose style inverted? MP Left is viewer Right.
+                    body_right: '#0000ff',   // Blue (Right Arm/Leg)
+                    body_center: '#ffff00',  // Yellow (Torso)
+                    thumb: '#ff00ff',        // Pink
+                    index: '#ffff00',        // Yellow/Cyan
+                    middle: '#00ff00',       // Green
+                    ring: '#ffaa00',         // Orange
+                    pinky: '#ff0000',        // Red
+                    face: '#ffffff',         // White
+                    joint: '#ffffff'         // White joints
+                };
+
+                this.lineWidth = 3;
+                this.jointRadius = 4;
+
+                // Define skeleton connections
+                this.connections = [
+                    // Body (Torso box)
+                    { start: 'left_shoulder', end: 'right_shoulder', color: 'body_center' },
+                    { start: 'left_hip', end: 'right_hip', color: 'body_center' },
+                    { start: 'left_shoulder', end: 'left_hip', color: 'body_center' },
+                    { start: 'right_shoulder', end: 'right_hip', color: 'body_center' },
+
+                    // Left Arm
+                    { start: 'left_shoulder', end: 'left_elbow', color: 'body_left' },
+                    { start: 'left_elbow', end: 'left_wrist', color: 'body_left' },
+
+                    // Right Arm
+                    { start: 'right_shoulder', end: 'right_elbow', color: 'body_right' },
+                    { start: 'right_elbow', end: 'right_wrist', color: 'body_right' },
+
+                    // Left Hand Fingers
+                    { start: 'left_wrist', end: 'left_thumb_cmc', color: 'thumb' },
+                    { start: 'left_thumb_cmc', end: 'left_thumb_mcp', color: 'thumb' },
+                    { start: 'left_thumb_mcp', end: 'left_thumb_ip', color: 'thumb' },
+                    { start: 'left_thumb_ip', end: 'left_thumb_tip', color: 'thumb' },
+
+                    { start: 'left_wrist', end: 'left_index_mcp', color: 'index' },
+                    { start: 'left_index_mcp', end: 'left_index_pip', color: 'index' },
+                    { start: 'left_index_pip', end: 'left_index_dip', color: 'index' },
+                    { start: 'left_index_dip', end: 'left_index_tip', color: 'index' },
+
+                    { start: 'left_wrist', end: 'left_middle_mcp', color: 'middle' },
+                    { start: 'left_middle_mcp', end: 'left_middle_pip', color: 'middle' },
+                    { start: 'left_middle_pip', end: 'left_middle_dip', color: 'middle' },
+                    { start: 'left_middle_dip', end: 'left_middle_tip', color: 'middle' },
+
+                    { start: 'left_wrist', end: 'left_ring_mcp', color: 'ring' },
+                    { start: 'left_ring_mcp', end: 'left_ring_pip', color: 'ring' },
+                    { start: 'left_ring_pip', end: 'left_ring_dip', color: 'ring' },
+                    { start: 'left_ring_dip', end: 'left_ring_tip', color: 'ring' },
+
+                    { start: 'left_wrist', end: 'left_pinky_mcp', color: 'pinky' },
+                    { start: 'left_pinky_mcp', end: 'left_pinky_pip', color: 'pinky' },
+                    { start: 'left_pinky_pip', end: 'left_pinky_dip', color: 'pinky' },
+                    { start: 'left_pinky_dip', end: 'left_pinky_tip', color: 'pinky' },
+
+                    // Right Hand Fingers
+                    { start: 'right_wrist', end: 'right_thumb_cmc', color: 'thumb' },
+                    { start: 'right_thumb_cmc', end: 'right_thumb_mcp', color: 'thumb' },
+                    { start: 'right_thumb_mcp', end: 'right_thumb_ip', color: 'thumb' },
+                    { start: 'right_thumb_ip', end: 'right_thumb_tip', color: 'thumb' },
+
+                    { start: 'right_wrist', end: 'right_index_mcp', color: 'index' },
+                    { start: 'right_index_mcp', end: 'right_index_pip', color: 'index' },
+                    { start: 'right_index_pip', end: 'right_index_dip', color: 'index' },
+                    { start: 'right_index_dip', end: 'right_index_tip', color: 'index' },
+
+                    { start: 'right_wrist', end: 'right_middle_mcp', color: 'middle' },
+                    { start: 'right_middle_mcp', end: 'right_middle_pip', color: 'middle' },
+                    { start: 'right_middle_pip', end: 'right_middle_dip', color: 'middle' },
+                    { start: 'right_middle_dip', end: 'right_middle_tip', color: 'middle' },
+
+                    { start: 'right_wrist', end: 'right_ring_mcp', color: 'ring' },
+                    { start: 'right_ring_mcp', end: 'right_ring_pip', color: 'ring' },
+                    { start: 'right_ring_pip', end: 'right_ring_dip', color: 'ring' },
+                    { start: 'right_ring_dip', end: 'right_ring_tip', color: 'ring' },
+
+                    { start: 'right_wrist', end: 'right_pinky_mcp', color: 'pinky' },
+                    { start: 'right_pinky_mcp', end: 'right_pinky_pip', color: 'pinky' },
+                    { start: 'right_pinky_pip', end: 'right_pinky_dip', color: 'pinky' },
+                    { start: 'right_pinky_dip', end: 'right_pinky_tip', color: 'pinky' }
+                ];
+
+                this.bindEvents();
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+            }
+
+            bindEvents() {
+                // File Uploads
+                document.getElementById('json-upload').addEventListener('change', (e) => this.loadJSON(e.target.files[0]));
+                document.getElementById('images-upload').addEventListener('change', (e) => this.loadImages(e.target.files));
+
+                // Controls
+                document.getElementById('play-btn').addEventListener('click', () => this.play());
+                document.getElementById('pause-btn').addEventListener('click', () => this.pause());
+                document.getElementById('next-btn').addEventListener('click', () => this.nextFrame());
+                document.getElementById('prev-btn').addEventListener('click', () => this.prevFrame());
+
+                document.getElementById('speed-slider').addEventListener('input', (e) => {
+                    this.speed = parseFloat(e.target.value);
+                    document.getElementById('speed-val').textContent = this.speed + 'x';
+                });
+
+                // Toggles
+                const toggles = ['show-image', 'show-skeleton', 'show-points'];
+                toggles.forEach(id => {
+                    document.getElementById(id).addEventListener('change', () => this.drawFrame());
+                });
+            }
+
+            resizeCanvas() {
+                const wrapper = document.getElementById('canvas-wrapper');
+                // Maintain aspect ratio if image loaded, else fit wrapper
+                if (this.canvas.width === 0 || this.canvas.width === 300) { // default usually small
+                    this.canvas.width = wrapper.clientWidth;
+                    this.canvas.height = wrapper.clientHeight;
+                }
+            }
+
+            async loadJSON(file) {
+                try {
+                    const text = await file.text();
+                    this.animationData = JSON.parse(text);
+                    this.updateStatus(`Loaded ${this.animationData.frames.length} frames.`);
+                    this.populateFrameList();
+                    this.currentFrameIndex = 0;
+                    this.drawFrame();
+                } catch (e) {
+                    console.error(e);
+                    alert('Error loading JSON. See console for details.');
+                }
+            }
+
+            loadImages(files) {
+                let count = 0;
+                this.updateStatus('Loading images...');
+
+                Array.from(files).forEach(file => {
+                    if (file.type.startsWith('image/')) {
+                        const url = URL.createObjectURL(file);
+                        const img = new Image();
+                        img.onload = () => {
+                            count++;
+                            if (count === 1) this.resizeCanvasToImage(img); // Resize to first image
+                            this.drawFrame();
+                            this.updateStatus(`Loaded ${count}/${files.length} images.`);
+                        };
+                        img.onerror = (e) => console.error("Error loading image:", file.name, e);
+                        img.src = url;
+                        this.images[file.name] = img;
+                    }
+                });
+            }
+
+            resizeCanvasToImage(img) {
+                const wrapper = document.getElementById('canvas-wrapper');
+                if (!wrapper) return;
+
+                const aspect = img.width / img.height;
+                let w = wrapper.clientWidth;
+                let h = wrapper.clientHeight;
+
+                // Fit within wrapper while maintaining aspect ratio
+                if (w / h > aspect) {
+                    // Wrapper is wider than image
+                    w = h * aspect;
+                } else {
+                    // Wrapper is taller than image
+                    h = w / aspect;
+                }
+
+                // Set canvas internal resolution to match image
+                this.canvas.width = img.width;
+                this.canvas.height = img.height;
+
+                // Set canvas display size
+                this.canvas.style.width = `${w}px`;
+                this.canvas.style.height = `${h}px`;
+            }
+
+            populateFrameList() {
+                const list = document.getElementById('frame-list');
+                list.innerHTML = '';
+                if (!this.animationData || !this.animationData.frames) return;
+
+                this.animationData.frames.forEach((frame, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'frame-item';
+                    div.textContent = `Frame ${index}: ${frame.image_name}`;
+                    div.id = `frame-item-${index}`;
+                    div.onclick = () => {
+                        this.currentFrameIndex = index;
+                        this.drawFrame();
+                    };
+                    list.appendChild(div);
+                });
+            }
+
+            updateStatus(msg) {
+                document.getElementById('status-text').textContent = msg;
+            }
+
+            play() {
+                if (!this.animationData) return;
+                this.isPlaying = true;
+                document.getElementById('play-btn').style.display = 'none';
+                document.getElementById('pause-btn').style.display = 'inline-block';
+                this.lastTime = performance.now();
+                this.animate(performance.now());
+            }
+
+            pause() {
+                this.isPlaying = false;
+                document.getElementById('play-btn').style.display = 'inline-block';
+                document.getElementById('pause-btn').style.display = 'none';
+                if (this.rafId) cancelAnimationFrame(this.rafId);
+            }
+
+            nextFrame() {
+                if (!this.animationData) return;
+                this.currentFrameIndex = (this.currentFrameIndex + 1) % this.animationData.frames.length;
+                this.drawFrame();
+            }
+
+            prevFrame() {
+                if (!this.animationData) return;
+                this.currentFrameIndex = (this.currentFrameIndex - 1 + this.animationData.frames.length) % this.animationData.frames.length;
+                this.drawFrame();
+            }
+
+            animate(time) {
+                if (!this.isPlaying) return;
+
+                const elapsed = time - this.lastTime;
+                const interval = 1000 / (this.fps * this.speed);
+
+                if (elapsed > interval) {
+                    // Advance frame
+                    this.currentFrameIndex = (this.currentFrameIndex + 1) % this.animationData.frames.length;
+                    this.drawFrame();
+                    this.lastTime = time - (elapsed % interval);
+                }
+
+                this.rafId = requestAnimationFrame((t) => this.animate(t));
+            }
+
+            drawFrame() {
+                if (!this.animationData) {
+                    // Clear canvas
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    this.ctx.fillStyle = '#333';
+                    this.ctx.fillText("Load Data JSON to begin", 20, 50);
+                    return;
+                }
+
+                const frame = this.animationData.frames[this.currentFrameIndex];
+                if (!frame) return;
+
+                const width = this.canvas.width;
+                const height = this.canvas.height;
+
+                // Clear canvas
+                this.ctx.clearRect(0, 0, width, height);
+
+                // Draw Image
+                if (document.getElementById('show-image').checked) {
+                    const img = this.images[frame.image_name];
+                    if (img) {
+                        this.ctx.drawImage(img, 0, 0, width, height);
+                    }
+                }
+
+                // Collect Keypoints
+                const keypoints = {};
+
+                const processDict = (dict, prefix = '') => {
+                    if (!dict) return;
+                    for (const [key, val] of Object.entries(dict)) {
+                        let x, y;
+                        if (Array.isArray(val) && val.length >= 2) {
+                            x = val[0];
+                            y = val[1];
+                        } else if (val && typeof val.x === 'number') {
+                            x = val.x;
+                            y = val.y;
+                        } else {
+                            continue;
+                        }
+                        keypoints[key] = { x: x * width, y: y * height };
+                    }
+                };
+
+                if (frame.keypoints) {
+                    processDict(frame.keypoints.pose);
+                    processDict(frame.keypoints.left_hand);
+                    processDict(frame.keypoints.right_hand);
+                }
+
+                this.ctx.lineJoin = 'round';
+                this.ctx.lineCap = 'round';
+
+                // Draw Skeleton
+                if (document.getElementById('show-skeleton').checked) {
+                    this.ctx.lineWidth = this.lineWidth;
+
+                    // Standard Connections
+                    this.connections.forEach(conn => {
+                        const p1 = keypoints[conn.start];
+                        const p2 = keypoints[conn.end];
+
+                        if (p1 && p2) {
+                            this.ctx.beginPath();
+                            this.ctx.moveTo(p1.x, p1.y);
+                            this.ctx.lineTo(p2.x, p2.y);
+                            this.ctx.strokeStyle = this.colors[conn.color] || '#ffffff';
+                            this.ctx.stroke();
+                        }
+                    });
+
+                    // Draw Spine (Dynamic)
+                    const ls = keypoints['left_shoulder'];
+                    const rs = keypoints['right_shoulder'];
+                    const lh = keypoints['left_hip'];
+                    const rh = keypoints['right_hip'];
+
+                    if (ls && rs && lh && rh) {
+                        const midShoulder = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 };
+                        const midHip = { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 };
+
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(midShoulder.x, midShoulder.y);
+                        this.ctx.lineTo(midHip.x, midHip.y);
+                        this.ctx.strokeStyle = this.colors.body_center;
+                        this.ctx.stroke();
+                    }
+                }
+
+                // Draw Points
+                if (document.getElementById('show-points').checked) {
+                    for (const point of Object.values(keypoints)) {
+                        this.ctx.beginPath();
+                        this.ctx.arc(point.x, point.y, this.jointRadius, 0, Math.PI * 2);
+                        this.ctx.fillStyle = this.colors.joint;
+                        this.ctx.fill();
+                    }
+                }
+
+                // Update UI Stats
+                document.getElementById('frame-info').textContent = `Frame: ${this.currentFrameIndex + 1} / ${this.animationData.frames.length}`;
+
+                // Highlight active frame
+                const list = document.getElementById('frame-list');
+                const previousActive = list.querySelector('.active');
+                if (previousActive) previousActive.classList.remove('active');
+
+                const newActive = document.getElementById(`frame-item-${this.currentFrameIndex}`);
+                if (newActive) {
+                    newActive.classList.add('active');
+                    // Scroll to view if needed
+                    newActive.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+        }
+
+        window.onload = () => {
+            new SkeletonViewer();
+        };
+    </script>
+</body>
+
+</html>

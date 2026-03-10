@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language Avatar Viewer</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #ui-layer {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #444;
+            width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .btn {
+            background: #3a7bd5;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            min-width: 80px;
+        }
+
+        .btn:hover {
+            background: #00d2ff;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: #3a7bd5;
+        }
+
+        #status-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+
+        .loading {
+            color: #fca311;
+        }
+
+        .ready {
+            color: #06d6a0;
+        }
+
+        #debug-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #555;
+            font-family: monospace;
+            font-size: 11px;
+            width: 250px;
+            max-height: 500px;
+            overflow-y: auto;
+            z-index: 100;
+        }
+
+        .debug-bone {
+            color: #aaa;
+            margin: 2px 0;
+            display: block;
+        }
+
+        .debug-bone.found {
+            color: #06d6a0;
+        }
+
+        .debug-bone.missing {
+            color: #ef476f;
+        }
+
+        .debug-header {
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+            margin-bottom: 8px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <div id="status-bar"><span class="loading">Loading System...</span></div>
+
+    <div id="ui-layer">
+        <div class="controls">
+            <button id="play-btn" class="btn">Play</button>
+            <button id="test-btn" class="btn" style="background:#ef476f">Test Rotate</button>
+            <input type="range" id="frame-slider" min="0" value="0">
+            <span id="frame-counter">0 / 0</span>
+        </div>
+    </div>
+
+    <div id="debug-panel">
+        <div class="debug-header">
+            <span>Skeleton Debug</span>
+            <span id="bone-count">0 Bones</span>
+        </div>
+        <div id="bone-list"></div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+        let scene, camera, renderer, clock;
+        let avatar, animationData;
+        let isPlaying = false;
+        let currentFrame = 0;
+        let lastFrameTime = 0;
+        const FPS = 30;
+
+        const boneMap = new Map();
+
+        init();
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a1a);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 140, 300);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.body.appendChild(renderer.domElement);
+
+            const controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 100, 0);
+            controls.update();
+
+            // Lighting
+            const AmbientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(AmbientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            dirLight.position.set(50, 200, 100);
+            scene.add(dirLight);
+
+            const grid = new THREE.GridHelper(500, 20, 0x444444, 0x222222);
+            scene.add(grid);
+
+            window.addEventListener('resize', onWindowResize);
+
+            loadAssets();
+            animate();
+        }
+
+        async function loadAssets() {
+            updateStatus('Loading Avatar...', 'loading');
+            const loader = new FBXLoader();
+            try {
+                const object = await loader.loadAsync('X Bot.fbx');
+                avatar = object;
+                avatar.scale.set(1, 1, 1);
+
+                // Clear any built-in animations
+                avatar.animations = [];
+
+                scene.add(avatar);
+
+                // Build bone map (colon-insensitive)
+                avatar.traverse(child => {
+                    if (child.isBone) {
+                        boneMap.set(child.name, child);
+                        if (child.name.includes(':')) {
+                            const sanitized = child.name.replace(':', '');
+                            boneMap.set(sanitized, child);
+                        }
+                    }
+                });
+
+                updateStatus('Loading Animation Data...', 'loading');
+                const response = await fetch('output/animation_data.json');
+                animationData = await response.json();
+
+                setupUI();
+                updateStatus('Ready', 'ready');
+                console.log(`Avatar Loaded. ${boneMap.size} bone mappings established.`);
+                console.log('Mapped Bones:', Array.from(boneMap.keys()).slice(0, 10).join(', ') + '...');
+            } catch (error) {
+                console.error(error);
+                updateStatus('Error: ' + error.message, 'loading');
+            }
+        }
+
+        function setupUI() {
+            const playBtn = document.getElementById('play-btn');
+            const testBtn = document.getElementById('test-btn');
+            const slider = document.getElementById('frame-slider');
+            const counter = document.getElementById('frame-counter');
+
+            const totalFrames = animationData.frames.length;
+            slider.max = totalFrames - 1;
+            counter.innerText = `0 / ${totalFrames - 1}`;
+
+            playBtn.onclick = () => {
+                isPlaying = !isPlaying;
+                playBtn.innerText = isPlaying ? 'Pause' : 'Play';
+            };
+
+            testBtn.onclick = () => {
+                isPlaying = false;
+                playBtn.innerText = 'Play';
+                // Manual test: Rotate Left Arm by 45 degrees
+                const leftArm = boneMap.get('mixamorigLeftArm');
+                if (leftArm) {
+                    leftArm.rotation.z += Math.PI / 4;
+                    leftArm.updateMatrix();
+                    avatar.updateMatrixWorld(true);
+                    console.log("Applied 45deg test rotation to mixamorigLeftArm");
+                    updateStatus('Manual Test Applied', 'ready');
+                } else {
+                    console.error("mixamorigLeftArm not found for test");
+                    updateStatus('Test Failed: Bone Not Found', 'loading');
+                }
+            };
+
+            slider.oninput = () => {
+                currentFrame = parseInt(slider.value);
+                isPlaying = false;
+                playBtn.innerText = 'Play';
+                applyFrame(currentFrame);
+            };
+
+            updateDebugPanel();
+        }
+
+        function updateDebugPanel() {
+            const list = document.getElementById('bone-list');
+            const count = document.getElementById('bone-count');
+
+            const relevantBones = [
+                'mixamorigLeftArm', 'mixamorigLeftForeArm', 'mixamorigLeftHand',
+                'mixamorigRightArm', 'mixamorigRightForeArm', 'mixamorigRightHand',
+                'mixamorigLeftHandIndex1', 'mixamorigRightHandIndex1'
+            ];
+
+            count.innerText = `${boneMap.size} Keys`;
+            list.innerHTML = '';
+
+            relevantBones.forEach(name => {
+                const found = boneMap.has(name);
+                const item = document.createElement('div');
+                item.className = `debug-bone ${found ? 'found' : 'missing'}`;
+                item.innerText = `${found ? '✓' : '✗'} ${name}`;
+                list.appendChild(item);
+            });
+        }
+
+        function updateStatus(text, className) {
+            const bar = document.getElementById('status-bar');
+            bar.innerHTML = `<span class="${className}">${text}</span>`;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function getMpVec(handData, key) {
+            const val = handData[key];
+            if (!val) return null;
+            // Transformation requested by user: MP (X, Y, Z) -> Mixamo (X, Z, -Y)
+            // Note: MediaPipe Y is down, so -Y becomes Up.
+            return new THREE.Vector3(
+                val[0],
+                val[2], // Depth mapped to Forward/Back
+                -val[1] // Y mapped to Up (inverted because MP Y is down)
+            );
+        }
+
+        function applyBoneRotation(boneName, mpData, parentLm, childLm) {
+            const bone = boneMap.get(boneName);
+            if (!bone) return;
+
+            const v1 = getMpVec(mpData, parentLm);
+            const v2 = getMpVec(mpData, childLm);
+            if (!v1 || !v2) return;
+
+            const dirWorld = new THREE.Vector3().subVectors(v2, v1).normalize();
+
+            // Requested: Bone Direction -> +Y (local)
+            const restAxis = new THREE.Vector3(0, 1, 0);
+
+            // Get current parent world orientation
+            const parentWorldQuat = new THREE.Quaternion();
+            if (bone.parent) {
+                // Ensure parent world matrix is up to date before getting quaternion
+                bone.parent.updateWorldMatrix(true, false);
+                bone.parent.getWorldQuaternion(parentWorldQuat);
+            }
+
+            const invParentQuat = parentWorldQuat.clone().invert();
+            const dirLocal = dirWorld.clone().applyQuaternion(invParentQuat).normalize();
+
+            const targetQuat = new THREE.Quaternion().setFromUnitVectors(restAxis, dirLocal);
+
+            // Higher factor for frame-by-frame responsiveness
+            bone.quaternion.slerp(targetQuat, 0.9);
+            bone.updateMatrix();
+        }
+
+        function applyFrame(frameIdx) {
+            if (!animationData || !avatar) return;
+            const frame = animationData.frames[frameIdx];
+            if (!frame) return;
+
+            const kp = frame.keypoints;
+            if (!kp) return;
+
+            // 1. Arm & Forearm Rotations (Vectors from Pose)
+            if (kp.pose) {
+                const pose = kp.pose;
+                // Left Arm
+                if (pose.left_shoulder && pose.left_elbow) {
+                    applyBoneRotation("mixamorigLeftArm", pose, "left_shoulder", "left_elbow");
+                }
+                if (pose.left_elbow && pose.left_wrist) {
+                    applyBoneRotation("mixamorigLeftForeArm", pose, "left_elbow", "left_wrist");
+                }
+                // Right Arm
+                if (pose.right_shoulder && pose.right_elbow) {
+                    applyBoneRotation("mixamorigRightArm", pose, "right_shoulder", "right_elbow");
+                }
+                if (pose.right_elbow && pose.right_wrist) {
+                    applyBoneRotation("mixamorigRightForeArm", pose, "right_elbow", "right_wrist");
+                }
+            }
+
+            // 2. Shoulder/Clavicle (Keep Euler for now if present, as they move very little)
+            if (frame.joints) {
+                ['mixamorigLeftShoulder', 'mixamorigRightShoulder'].forEach(name => {
+                    const bone = boneMap.get(name);
+                    const data = frame.joints[name];
+                    if (bone && data && data.rotation) {
+                        const rot = data.rotation;
+                        bone.rotation.set(
+                            THREE.MathUtils.degToRad(rot[0]),
+                            THREE.MathUtils.degToRad(rot[1]),
+                            THREE.MathUtils.degToRad(rot[2])
+                        );
+                        bone.updateMatrix();
+                    }
+                });
+            }
+
+            avatar.updateMatrixWorld(true);
+
+            // 3. Finger Rotations (Vectors from Hand keypoints)
+            if (kp.left_hand && Object.keys(kp.left_hand).length > 0) {
+                const lh = kp.left_hand;
+                applyBoneRotation("mixamorigLeftHandThumb1", lh, "left_thumb_cmc", "left_thumb_mcp");
+                applyBoneRotation("mixamorigLeftHandThumb2", lh, "left_thumb_mcp", "left_thumb_ip");
+                applyBoneRotation("mixamorigLeftHandThumb3", lh, "left_thumb_ip", "left_thumb_tip");
+                applyBoneRotation("mixamorigLeftHandIndex1", lh, "left_index_mcp", "left_index_pip");
+                applyBoneRotation("mixamorigLeftHandIndex2", lh, "left_index_pip", "left_index_dip");
+                applyBoneRotation("mixamorigLeftHandIndex3", lh, "left_index_dip", "left_index_tip");
+                applyBoneRotation("mixamorigLeftHandMiddle1", lh, "left_middle_mcp", "left_middle_pip");
+                applyBoneRotation("mixamorigLeftHandMiddle2", lh, "left_middle_pip", "left_middle_dip");
+                applyBoneRotation("mixamorigLeftHandMiddle3", lh, "left_middle_dip", "left_middle_tip");
+                applyBoneRotation("mixamorigLeftHandRing1", lh, "left_ring_mcp", "left_ring_pip");
+                applyBoneRotation("mixamorigLeftHandRing2", lh, "left_ring_pip", "left_ring_dip");
+                applyBoneRotation("mixamorigLeftHandRing3", lh, "left_ring_dip", "left_ring_tip");
+                applyBoneRotation("mixamorigLeftHandPinky1", lh, "left_pinky_mcp", "left_pinky_pip");
+                applyBoneRotation("mixamorigLeftHandPinky2", lh, "left_pinky_pip", "left_pinky_dip");
+                applyBoneRotation("mixamorigLeftHandPinky3", lh, "left_pinky_dip", "left_pinky_tip");
+            }
+            // Right Hand
+            if (kp.right_hand && Object.keys(kp.right_hand).length > 0) {
+                const rh = kp.right_hand;
+                applyBoneRotation("mixamorigRightHandThumb1", rh, "right_thumb_cmc", "right_thumb_mcp");
+                applyBoneRotation("mixamorigRightHandThumb2", rh, "right_thumb_mcp", "right_thumb_ip");
+                applyBoneRotation("mixamorigRightHandThumb3", rh, "right_thumb_ip", "right_thumb_tip");
+                applyBoneRotation("mixamorigRightHandIndex1", rh, "right_index_mcp", "right_index_pip");
+                applyBoneRotation("mixamorigRightHandIndex2", rh, "right_index_pip", "right_index_dip");
+                applyBoneRotation("mixamorigRightHandIndex3", rh, "right_index_dip", "right_index_tip");
+                applyBoneRotation("mixamorigRightHandMiddle1", rh, "right_middle_mcp", "right_middle_pip");
+                applyBoneRotation("mixamorigRightHandMiddle2", rh, "right_middle_pip", "right_middle_dip");
+                applyBoneRotation("mixamorigRightHandMiddle3", rh, "right_middle_dip", "right_middle_tip");
+                applyBoneRotation("mixamorigRightHandRing1", rh, "right_ring_mcp", "right_ring_pip");
+                applyBoneRotation("mixamorigRightHandRing2", rh, "right_ring_pip", "right_ring_dip");
+                applyBoneRotation("mixamorigRightHandRing3", rh, "right_ring_dip", "right_ring_tip");
+                applyBoneRotation("mixamorigRightHandPinky1", rh, "right_pinky_mcp", "right_pinky_pip");
+                applyBoneRotation("mixamorigRightHandPinky2", rh, "right_pinky_pip", "right_pinky_dip");
+                applyBoneRotation("mixamorigRightHandPinky3", rh, "right_pinky_dip", "right_pinky_tip");
+            }
+
+            // Sync UI
+            document.getElementById('frame-slider').value = frameIdx;
+            document.getElementById('frame-counter').innerText = `${frameIdx} / ${animationData.frames.length - 1}`;
+        }
+
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+
+            if (isPlaying && animationData) {
+                if (timestamp - lastFrameTime > 1000 / FPS) {
+                    currentFrame = (currentFrame + 1) % animationData.frames.length;
+                    applyFrame(currentFrame);
+                    lastFrameTime = timestamp;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+    </script>
+</body>
+
+</html>

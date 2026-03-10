@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avatar Hand Movement Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #viewport {
+            flex: 1;
+            position: relative;
+            background: #1a1a2e;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #controls {
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-top: 2px solid #667eea;
+        }
+
+        .control-section {
+            margin-bottom: 15px;
+        }
+
+        .control-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            font-weight: 600;
+            min-width: 100px;
+            font-size: 14px;
+        }
+
+        input[type="file"] {
+            flex: 1;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        input[type="file"]::file-selector-button {
+            background: #667eea;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+            margin-right: 10px;
+            font-weight: 600;
+        }
+
+        input[type="file"]::file-selector-button:hover {
+            background: #5568d3;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        #timeline-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #timeline {
+            flex: 1;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        #timeline-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        #frame-info {
+            font-size: 14px;
+            font-weight: 600;
+            min-width: 150px;
+            text-align: right;
+        }
+
+        #status {
+            background: rgba(102, 126, 234, 0.2);
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            text-align: center;
+            border: 1px solid rgba(102, 126, 234, 0.4);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px 50px;
+            border-radius: 12px;
+            display: none;
+        }
+
+        #loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            max-width: 200px;
+        }
+
+        #speed-value {
+            min-width: 50px;
+            text-align: center;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="container">
+        <div id="viewport">
+            <canvas id="canvas"></canvas>
+            <div id="loading">
+                <div class="spinner"></div>
+                <div>Loading...</div>
+            </div>
+        </div>
+
+        <div id="controls">
+            <div class="control-section">
+                <div class="controls">
+                    <div>
+                        <span class="label">Avatar Model:</span>
+                        <input type="file" id="model-upload" accept=".fbx">
+                        <label for="model-upload" class="file-input-label">Choose File</label>
+                        <span id="model-name" style="margin-left: 10px; color: #aaa;">avatarmodel.fbx</span>
+                    </div>
+                    <div>
+                        <span class="label">Animation Data:</span>
+                        <input type="file" id="json-upload" accept=".json">
+                        <label for="json-upload" class="file-input-label">Choose File</label>
+                        <span id="json-name" style="margin-left: 10px; color: #aaa;">animation_data.json</span>
+                    </div>
+                    <div style="margin-top: 10px; display: flex; align-items: center; gap: 15px;">
+                        <span class="label">Playback:</span>
+                        <button id="play-btn" disabled>▶ Play</button>
+                        <button id="pause-btn" disabled>⏸ Pause</button>
+                        <button id="stop-btn" disabled>⏹ Stop</button>
+                        <button id="reset-camera-btn">📷 Reset Camera</button>
+                        <label><input type="checkbox" id="skeleton-toggle" disabled> Show Skeleton</label>
+                        <div style="flex-grow: 1; display: flex; align-items: center; justify-content: flex-end;">
+                            <span class="label">Speed:</span>
+                            <input type="range" id="speed-control" min="0.1" max="2.0" step="0.1" value="1.0">
+                            <span id="speed-val" style="margin-left: 5px; min-width: 30px;">1.0x</span>
+                        </div>
+                    </div>
+
+                    <div id="timeline-container">
+                        <div id="timeline-bar"></div>
+                        <div id="timeline-progress"></div>
+                    </div>
+                    <div id="status">Ready to load files...</div>
+                </div>
+                <div id="timeline">
+                    <div id="timeline-progress"></div>
+                </div>
+                <div id="frame-info">Frame: 0 / 0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-section">
+        <div id="status">Ready. Please load avatar model and animation data.</div>
+    </div>
+    </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+        class AvatarAnimator {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.controls = null;
+                this.avatar = null;
+                this.animationData = null;
+                this.currentFrame = 0;
+                this.isPlaying = false;
+                this.fps = 30;
+                this.speed = 1.0;
+                this.bones = {};
+
+                this.init();
+                this.setupEventListeners();
+            }
+
+            init() {
+                // Scene
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x1a1a2e);
+
+                // Camera
+                this.camera = new THREE.PerspectiveCamera(
+                    45,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    1000
+                );
+                this.camera.position.set(0, 1.5, 3);
+
+                // Renderer
+                const canvas = document.getElementById('canvas');
+                this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight - 200);
+                this.renderer.shadowMap.enabled = true;
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(5, 10, 5);
+                directionalLight.castShadow = true;
+                this.scene.add(directionalLight);
+
+                const fillLight = new THREE.DirectionalLight(0x667eea, 0.4);
+                fillLight.position.set(-5, 5, -5);
+                this.scene.add(fillLight);
+
+                // Controls
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.target.set(0, 1, 0);
+
+                // Grid
+                const gridHelper = new THREE.GridHelper(10, 10, 0x667eea, 0x444444);
+                this.scene.add(gridHelper);
+
+                // Axes helper
+                const axesHelper = new THREE.AxesHelper(2);
+                this.scene.add(axesHelper);
+
+                // Handle window resize
+                window.addEventListener('resize', () => this.onWindowResize());
+
+                // Start animation loop
+                this.animate();
+            }
+
+            setupEventListeners() {
+                // File inputs
+                document.getElementById('model-upload').addEventListener('change', (e) => {
+                    this.loadAvatar(e.target.files[0]);
+                });
+
+                document.getElementById('json-upload').addEventListener('change', (e) => {
+                    this.loadAnimationData(e.target.files[0]);
+                });
+
+                // Playback controls
+                document.getElementById('play-btn').addEventListener('click', () => this.play());
+                document.getElementById('pause-btn').addEventListener('click', () => this.pause());
+                document.getElementById('stop-btn').addEventListener('click', () => this.stop());
+                document.getElementById('reset-camera-btn').addEventListener('click', () => this.resetCamera());
+
+                // Speed control
+                document.getElementById('speed-control').addEventListener('input', (e) => {
+                    this.speed = parseFloat(e.target.value);
+                    document.getElementById('speed-val').textContent = this.speed.toFixed(1) + 'x';
+                });
+
+                // Timeline
+                document.getElementById('timeline-container').addEventListener('click', (e) => {
+                    if (!this.animationData) return;
+                    // Use currentTarget to always get the container's rect
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const percent = Math.max(0, Math.min(1, x / rect.width));
+                    this.currentFrame = Math.floor(percent * (this.animationData.total_frames - 1));
+                    this.updateFrame();
+                });
+
+                // Skeleton Toggle
+                const skeletonToggle = document.getElementById('skeleton-toggle');
+                if (skeletonToggle) {
+                    skeletonToggle.addEventListener('change', (e) => {
+                        if (this.skeletonHelper) {
+                            this.skeletonHelper.visible = e.target.checked;
+                        }
+                    });
+                }
+            }
+
+            async loadAvatar(file) {
+                console.log('[Avatar] Starting to load file:', file.name, 'Size:', file.size, 'bytes');
+                this.showLoading(true);
+                this.updateStatus('Loading avatar model...');
+
+                try {
+                    const loader = new FBXLoader();
+                    const url = URL.createObjectURL(file);
+                    console.log('[Avatar] Created object URL:', url);
+
+                    // Add progress callback
+                    loader.load(
+                        url,
+                        // On success
+                        (fbx) => {
+                            console.log('[Avatar] FBX loaded successfully!');
+                            console.log('[Avatar] FBX object:', fbx);
+
+                            // Remove existing avatar
+                            if (this.avatar) {
+                                console.log('[Avatar] Removing previous avatar');
+                                this.scene.remove(this.avatar);
+                            }
+
+                            this.avatar = fbx;
+
+                            // Log initial position and scale
+                            console.log('[Avatar] Initial position:', fbx.position);
+                            console.log('[Avatar] Initial scale:', fbx.scale);
+                            console.log('[Avatar] Initial rotation:', fbx.rotation);
+
+                            // Scale down (FBX files are often huge)
+                            this.avatar.scale.set(0.01, 0.01, 0.01);
+
+                            // Add to scene
+                            this.scene.add(this.avatar);
+                            console.log('[Avatar] Avatar added to scene');
+
+                            // Store bone references
+                            this.bones = {};
+                            let meshCount = 0;
+                            let boneCount = 0;
+
+                            this.avatar.traverse((child) => {
+                                if (child.isMesh) {
+                                    meshCount++;
+                                    console.log('[Avatar] Found mesh:', child.name);
+                                }
+                                if (child.isBone) {
+                                    boneCount++;
+                                    this.bones[child.name] = child;
+                                    console.log('[Avatar] Found bone:', child.name);
+                                }
+                                if (child.isSkinnedMesh) {
+                                    console.log('[Avatar] Found skinned mesh:', child.name);
+                                    // Also store the skeleton bones
+                                    if (child.skeleton) {
+                                        child.skeleton.bones.forEach(bone => {
+                                            this.bones[bone.name] = bone;
+                                        });
+                                    }
+                                }
+                            });
+
+                            console.log('[Avatar] Total meshes:', meshCount);
+                            console.log('[Avatar] Total bones:', boneCount);
+                            console.log('[Avatar] Bones stored:', Object.keys(this.bones).length);
+                            console.log('[Avatar] Bone names:', Object.keys(this.bones));
+
+                            // Ensure avatar has materials
+                            let hasTextures = false;
+                            this.avatar.traverse((child) => {
+                                if (child.isMesh) {
+                                    if (!child.material) {
+                                        console.log('[Avatar] Adding default material to:', child.name);
+                                        child.material = new THREE.MeshStandardMaterial({
+                                            color: 0xcccccc,
+                                            roughness: 0.7,
+                                            metalness: 0.3
+                                        });
+                                    } else {
+                                        hasTextures = true;
+                                        // Ensure double-sided rendering
+                                        if (Array.isArray(child.material)) {
+                                            child.material.forEach(mat => mat.side = THREE.DoubleSide);
+                                        } else {
+                                            child.material.side = THREE.DoubleSide;
+                                        }
+                                    }
+                                }
+                            });
+
+                            console.log('[Avatar] Has textures:', hasTextures);
+
+                            // Calculate bounding box to auto-adjust scale and camera
+                            const box = new THREE.Box3().setFromObject(this.avatar);
+                            const size = box.getSize(new THREE.Vector3());
+                            const center = box.getCenter(new THREE.Vector3());
+
+                            console.log('[Avatar] Bounding box size:', size);
+                            console.log('[Avatar] Bounding box center:', center);
+
+                            // Auto-adjust scale if needed (target height ~2 units)
+                            const targetHeight = 2;
+                            const currentHeight = size.y;
+                            if (currentHeight > 0) {
+                                const autoScale = targetHeight / currentHeight;
+                                console.log('[Avatar] Current height:', currentHeight, 'Auto scale factor:', autoScale);
+                                this.avatar.scale.multiplyScalar(autoScale);
+                            }
+
+                            // Center the avatar at origin
+                            const newBox = new THREE.Box3().setFromObject(this.avatar);
+                            const newCenter = newBox.getCenter(new THREE.Vector3());
+                            this.avatar.position.sub(newCenter);
+                            this.avatar.position.y = 0; // Stand on ground
+
+                            console.log('[Avatar] Final position:', this.avatar.position);
+                            console.log('[Avatar] Final scale:', this.avatar.scale);
+
+                            // Adjust camera to view the avatar
+                            const finalBox = new THREE.Box3().setFromObject(this.avatar);
+                            const finalSize = finalBox.getSize(new THREE.Vector3());
+                            const finalCenter = finalBox.getCenter(new THREE.Vector3());
+
+                            console.log('[Avatar] Final bounding box size:', finalSize);
+                            console.log('[Avatar] Final bounding box center:', finalCenter);
+
+                            const maxDim = Math.max(finalSize.x, finalSize.y, finalSize.z);
+                            const fov = this.camera.fov * (Math.PI / 180);
+                            let cameraZ = Math.abs(maxDim / Math.tan(fov / 2));
+
+                            // Add generous padding and minimum distance
+                            cameraZ *= 2.5; // Increase padding significantly
+                            cameraZ = Math.max(cameraZ, 5); // Minimum distance of 5 units
+
+                            const targetY = finalSize.y * 0.5;
+
+                            this.camera.position.set(0, targetY, cameraZ);
+                            this.camera.lookAt(0, targetY, 0);
+                            this.controls.target.set(0, targetY, 0);
+                            this.controls.minDistance = 0.5;
+                            this.controls.maxDistance = cameraZ * 5;
+                            this.controls.update();
+
+                            console.log('[Avatar] Camera positioned at:', this.camera.position);
+                            console.log('[Avatar] Camera looking at:', this.controls.target);
+
+                            this.updateStatus(`✅ Avatar loaded! ${meshCount} meshes, ${Object.keys(this.bones).length} bones found.`);
+                            this.showLoading(false);
+                            this.checkReadyState();
+
+                            // Cleanup the object URL
+                            URL.revokeObjectURL(url);
+                        },
+                        // On progress
+                        (xhr) => {
+                            if (xhr.lengthComputable) {
+                                const percentComplete = (xhr.loaded / xhr.total) * 100;
+                                console.log('[Avatar] Loading progress:', percentComplete.toFixed(2) + '%');
+                                this.updateStatus(`Loading avatar: ${Math.round(percentComplete)}%...`);
+                            }
+                        },
+                        // On error
+                        (error) => {
+                            console.error('[Avatar] ❌ Error loading FBX:', error);
+                            console.error('[Avatar] Error stack:', error.stack);
+                            console.error('[Avatar] Error message:', error.message);
+
+                            let errorMsg = 'Error loading avatar model. ';
+                            if (error.message) {
+                                errorMsg += error.message;
+                            }
+
+                            // Check for common errors
+                            if (error.message && error.message.includes('inflate')) {
+                                errorMsg += ' (Missing zlib/inflate library - FBX may be compressed)';
+                                console.error('[Avatar] TIP: Try using an uncompressed FBX file');
+                            }
+
+                            this.updateStatus('❌ ' + errorMsg);
+                            this.showLoading(false);
+
+                            // Cleanup the object URL
+                            URL.revokeObjectURL(url);
+                        }
+                    );
+                } catch (error) {
+                    console.error('[Avatar] ❌ Exception loading avatar:', error);
+                    console.error('[Avatar] Exception stack:', error.stack);
+                    this.updateStatus('❌ Exception: ' + error.message);
+                    this.showLoading(false);
+                }
+            }
+
+            async loadAnimationData(file) {
+                this.updateStatus('Loading animation data...');
+
+                try {
+                    const text = await file.text();
+                    this.animationData = JSON.parse(text);
+                    this.fps = this.animationData.fps || 30;
+                    this.currentFrame = 0;
+
+                    this.updateStatus(`Animation data loaded! ${this.animationData.total_frames} frames.`);
+                    this.updateFrameInfo();
+                    this.checkReadyState();
+                } catch (error) {
+                    console.error('Error loading animation data:', error);
+                    this.updateStatus('Error loading animation data.');
+                }
+            }
+
+            checkReadyState() {
+                if (this.avatar && this.animationData) {
+                    document.getElementById('play-btn').disabled = false;
+                    document.getElementById('pause-btn').disabled = false;
+                    document.getElementById('stop-btn').disabled = false;
+                    this.updateStatus('Ready to play! Press Play to start animation.');
+                    this.updateFrame(); // Show first frame
+                }
+            }
+
+            play() {
+                if (!this.avatar || !this.animationData) return;
+                this.isPlaying = true;
+                this.updateStatus('Playing animation...');
+                this.lastFrameTime = performance.now();
+            }
+
+            pause() {
+                this.isPlaying = false;
+                this.updateStatus('Paused.');
+            }
+
+            stop() {
+                this.isPlaying = false;
+                this.currentFrame = 0;
+                this.updateFrame();
+                this.updateStatus('Stopped.');
+            }
+
+            updateFrame() {
+                if (!this.avatar || !this.animationData) return;
+
+                const frameData = this.animationData.frames[this.currentFrame];
+                if (!frameData) return;
+
+                // Apply joint transformations
+                for (const [jointName, jointTransform] of Object.entries(frameData.joints)) {
+                    const bone = this.bones[jointName];
+                    if (!bone) continue;
+
+                    // Apply rotation if available
+                    if (jointTransform.rotation) {
+                        const [x, y, z] = jointTransform.rotation;
+                        bone.rotation.set(
+                            THREE.MathUtils.degToRad(x),
+                            THREE.MathUtils.degToRad(y),
+                            THREE.MathUtils.degToRad(z)
+                        );
+                    }
+
+                    // Apply position if available
+                    if (jointTransform.position) {
+                        const [px, py, pz] = jointTransform.position;
+                        bone.position.set(px, py, pz);
+                    }
+                }
+
+                this.updateFrameInfo();
+            }
+
+            updateFrameInfo() {
+                if (!this.animationData) return;
+
+                document.getElementById('frame-info').textContent =
+                    `Frame: ${this.currentFrame + 1} / ${this.animationData.total_frames}`;
+
+                const progress = (this.currentFrame / this.animationData.total_frames) * 100;
+                document.getElementById('timeline-progress').style.width = progress + '%';
+            }
+
+            updateStatus(message) {
+                document.getElementById('status').textContent = message;
+            }
+
+            showLoading(show) {
+                document.getElementById('loading').classList.toggle('active', show);
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight - 200);
+            }
+
+
+            resetCamera() {
+                if (this.avatar) {
+                    const box = new THREE.Box3().setFromObject(this.avatar);
+                    const size = box.getSize(new THREE.Vector3());
+                    const center = box.getCenter(new THREE.Vector3());
+
+                    const maxDim = Math.max(size.x, size.y, size.z);
+                    const fov = this.camera.fov * (Math.PI / 180);
+                    let cameraZ = Math.abs(maxDim / Math.tan(fov / 2));
+                    cameraZ *= 2.5;
+                    cameraZ = Math.max(cameraZ, 5);
+
+                    const targetY = size.y * 0.5;
+
+                    this.camera.position.set(0, targetY, cameraZ);
+                    this.camera.lookAt(0, targetY, 0);
+                    this.controls.target.set(0, targetY, 0);
+                    this.controls.update();
+
+                    console.log('[Camera] Reset to position:', this.camera.position);
+                    this.updateStatus('Camera reset to default view.');
+                } else {
+                    this.camera.position.set(0, 1.5, 3);
+                    this.camera.lookAt(0, 1, 0);
+                    this.controls.target.set(0, 1, 0);
+                    this.controls.update();
+                    this.updateStatus('Camera reset (no avatar loaded).');
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                // Update animation
+                if (this.isPlaying && this.animationData) {
+                    const now = performance.now();
+                    const deltaTime = (now - this.lastFrameTime) / 1000; // seconds
+                    const frameTime = 1 / (this.fps * this.speed);
+
+                    if (deltaTime >= frameTime) {
+                        this.currentFrame++;
+                        if (this.currentFrame >= this.animationData.total_frames) {
+                            this.currentFrame = 0; // Loop
+                        }
+                        this.updateFrame();
+                        this.lastFrameTime = now;
+                    }
+                }
+
+                // Update controls and render
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Initialize the application
+        const app = new AvatarAnimator();
+        window.app = app; // For debugging
+    </script>
+</body>
+
+</html>
